@@ -1,0 +1,74 @@
+{
+  "start_date": "2019-01-01",
+  "end_date": "2025-12-31",
+  "bar_minutes": 5,
+  "assets": [
+    {
+      "index": 0,
+      "name": "Gold",
+      "dukascopy": "XAUUSD",
+      "point": 1000,
+      "source": "histdata",
+      "histdata": "XAUUSD"
+    },
+    {
+      "index": 1,
+      "name": "USD",
+      "dukascopy": "DOLLARIDXUSD",
+      "point": 1000,
+      "source": "histdata",
+      "histdata": "UDXUSD"
+    },
+    {
+      "index": 2,
+      "name": "Bonds",
+      "dukascopy": "USTBONDTRUSD",
+      "point": 1000,
+      "source": "histdata",
+      "histdata": "UDXUSD",
+      "note": "DEV PLACEHOLDER - NOT REAL BOND DATA"
+    },
+    {
+      "index": 3,
+      "name": "Equities",
+      "dukascopy": "USA500IDXUSD",
+      "point": 1000,
+      "source": "histdata",
+      "histdata": "SPXUSD"
+    },
+    {
+      "index": 4,
+      "name": "Oil",
+      "dukascopy": "LIGHTCMDUSD",
+      "point": 1000,
+      "source": "histdata",
+      "histdata": "BCOUSD",
+      "note": "Brent crude CFD; HistData has no WTI files for 2024-2025"
+    }
+  ],
+  "window": {
+    "pre_bars": 24,
+    "post_bars": 12,
+    "horizon_minutes": 60
+  },
+  "missing": {
+    "max_ffill_bars": 1,
+    "max_missing_frac": 0.1
+  },
+  "non_event": {
+    "per_event": 2,
+    "exclusion_hours_before_cutoff": 3,
+    "slot_minutes": 30
+  },
+  "split": {
+    "train": 0.7,
+    "val": 0.15,
+    "embargo_hours": 24
+  },
+  "nlp": {
+    "model": "ProsusAI/finbert",
+    "pca_dims": 32
+  },
+  "seed": 42,
+  "_dev_only": "Pipeline test config: Bonds node uses the USD index series. Never use outputs for training."
+}
