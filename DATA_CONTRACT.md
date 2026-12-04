@@ -194,9 +194,9 @@ Usage: `from src.data.dataset import make_loaders; train_dl, val_dl, test_dl = m
 | 2 | Coverage at release times | CFDs trade ~23 h/day; 08:30 ET bars are ≥ 95% observed for every asset (`reports/figures/eda/04_missing_by_hour.png`). |
 | 3 | Bond instrument | Price (CFD), not yield. |
 | 4 | Consensus source | Investing.com calendar export (actual / forecast / previous), 81% of events have a forecast. |
-| 5 | Event counts per split | See `data/data_card.md` §5 (dev build: 1319 / 283 / 280 events in train / val / test). |
+| 5 | Event counts per split | Final build v1: 1259 / 268 / 268 events and 3329 / 683 / 801 samples in train / val / test (`data/data_card.md` §5). |
 | 6 | F, K, E | F = 12, K = 7, E = 44, M = 4. |
-| 7 | Tie frequency | ≈ 0.2 %, below 1 %: kept as y = 0. |
+| 7 | Tie frequency | 0.19%, below 1 %: kept as y = 0. |
 | 8 | Fallback frequency | Not needed: 5-min data available for all assets. |
 
 ## 12. Mandatory pipeline checks (`tests/test_data/`)

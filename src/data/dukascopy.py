@@ -60,11 +60,11 @@ def fetch_day(sym: str, day: dt.date, log) -> str:
         except (urllib.error.URLError, TimeoutError, OSError, lzma.LZMAError) as e:
             log(f"{sym} {day} {type(e).__name__}: {e}; sleeping {wait}s")
         time.sleep(wait)
-        wait = min(wait * 2, 600)
+        wait = min(wait * 2, 120)
     raise RuntimeError(f"failed {sym} {day} after retries")
 
 
-def download_all(cfg: dict, workers: int = 6) -> None:
+def download_all(cfg: dict, workers: int = 8) -> None:
     logf = open(ROOT / "logs" / "dukascopy_download.log", "a")
 
     def log(msg):

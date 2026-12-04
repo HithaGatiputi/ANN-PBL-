@@ -24,7 +24,8 @@
       "name": "Bonds",
       "dukascopy": "USTBONDTRUSD",
       "point": 1000,
-      "source": "dukascopy"
+      "source": "dukascopy",
+      "note": "Dukascopy US T-Bond CFD; only days with an event were downloaded, so whole-period coverage is lower"
     },
     {
       "index": 3,

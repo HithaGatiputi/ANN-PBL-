@@ -1,0 +1,86 @@
+{
+ "train_return_correlation": {
+  "Gold": {
+   "Gold": 1.0,
+   "USD": -0.421,
+   "Bonds": 0.26,
+   "Equities": 0.136,
+   "Oil": 0.104
+  },
+  "USD": {
+   "Gold": -0.421,
+   "USD": 1.0,
+   "Bonds": -0.159,
+   "Equities": -0.292,
+   "Oil": -0.124
+  },
+  "Bonds": {
+   "Gold": 0.26,
+   "USD": -0.159,
+   "Bonds": 1.0,
+   "Equities": -0.073,
+   "Oil": -0.079
+  },
+  "Equities": {
+   "Gold": 0.136,
+   "USD": -0.292,
+   "Bonds": -0.073,
+   "Equities": 1.0,
+   "Oil": 0.295
+  },
+  "Oil": {
+   "Gold": 0.104,
+   "USD": -0.124,
+   "Bonds": -0.079,
+   "Equities": 0.295,
+   "Oil": 1.0
+  }
+ },
+ "observed_share_weekdays": {
+  "Gold": 0.877,
+  "USD": 0.8063,
+  "Bonds": 0.6962,
+  "Equities": 0.845,
+  "Oil": 0.812
+ },
+ "event_categories": {
+  "growth": 998,
+  "labour": 783,
+  "inflation": 661,
+  "monetary_policy": 502,
+  "energy": 366,
+  "treasury_auction": 168,
+  "political": 63
+ },
+ "dominant_sentiment": {
+  "negative": 1839,
+  "neutral": 1597,
+  "positive": 105
+ },
+ "splits": {
+  "train": {
+   "samples": 3329,
+   "events": 1259,
+   "non_events": 2070,
+   "from": "2019-01-22",
+   "to": "2023-12-22",
+   "up": "51.5%"
+  },
+  "val": {
+   "samples": 683,
+   "events": 268,
+   "non_events": 415,
+   "from": "2023-12-28",
+   "to": "2024-12-19",
+   "up": "48.0%"
+  },
+  "test": {
+   "samples": 801,
+   "events": 268,
+   "non_events": 533,
+   "from": "2024-12-23",
+   "to": "2025-12-31",
+   "up": "56.2%"
+  }
+ }
+}

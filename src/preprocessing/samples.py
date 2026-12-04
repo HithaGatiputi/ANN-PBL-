@@ -142,6 +142,11 @@ def build():
     cand_c = pd.Series(grid[(grid.minute % 5 == 0)])
     qn = window_quality(grid, obs, pos_of(cand_c).to_numpy())
     cand = pd.DataFrame({"cutoff": cand_c})[qn.valid.to_numpy()]
+    # Only UTC days that carry an event (the bond download covers exactly these days, see
+    # src/data/dukascopy.py), so the sample set does not depend on how many extra days exist.
+    t_ev = ev_all.timestamp_utc
+    ev_days = set(t_ev.dt.date) | set((t_ev - pd.Timedelta(hours=4)).dt.date) | set((t_ev + pd.Timedelta(hours=2)).dt.date)
+    cand = cand[cand.cutoff.dt.date.isin(ev_days)]
     et_times = np.sort(ns(ev_all.timestamp_utc))
     excl = pd.Timedelta(hours=CFG["non_event"]["exclusion_hours_before_cutoff"])
     lo = np.searchsorted(et_times, ns(cand.cutoff - excl), side="left")

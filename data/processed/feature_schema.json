@@ -1,0 +1,103 @@
+{
+  "asset_order": [
+    "Gold",
+    "USD",
+    "Bonds",
+    "Equities",
+    "Oil"
+  ],
+  "instruments": {
+    "Gold": "XAUUSD (histdata)",
+    "USD": "UDXUSD (histdata)",
+    "Bonds": "USTBONDTRUSD (dukascopy)",
+    "Equities": "SPXUSD (histdata)",
+    "Oil": "BCOUSD (histdata)"
+  },
+  "market_features": [
+    "log_ret_1",
+    "log_ret_3",
+    "log_ret_12",
+    "ma_ratio_12",
+    "ma_ratio_48",
+    "rsi_14",
+    "macd",
+    "macd_hist",
+    "vol_12",
+    "vol_48",
+    "hl_range",
+    "activity"
+  ],
+  "market_feature_descriptions": {
+    "log_ret_1": "log return over 1 bar (5 min)",
+    "log_ret_3": "log return over 3 bars (15 min)",
+    "log_ret_12": "log return over 12 bars (60 min)",
+    "ma_ratio_12": "close / SMA(12) - 1",
+    "ma_ratio_48": "close / SMA(48) - 1",
+    "rsi_14": "RSI(14) on bar returns, Wilder smoothing, scaled to [0,1]",
+    "macd": "(EMA12 - EMA26) / close",
+    "macd_hist": "(MACD - EMA9(MACD)) / close",
+    "vol_12": "rolling std of log_ret_1 over 12 bars",
+    "vol_48": "rolling std of log_ret_1 over 48 bars",
+    "hl_range": "log(high / low) of the bar",
+    "activity": "traded minutes in the bar / 5 (volume proxy; HistData has no volume)"
+  },
+  "F": 12,
+  "bar_minutes": 5,
+  "bar_label": "close time, UTC",
+  "T": 36,
+  "N": 5,
+  "E": 44,
+  "K": 7,
+  "M": 4,
+  "event_vector_layout": {
+    "finbert_pca": [
+      0,
+      32
+    ],
+    "sentiment_pos_neu_neg": [
+      32,
+      35
+    ],
+    "category_multi_hot": [
+      35,
+      42
+    ],
+    "surprise": 42,
+    "surprise_available": 43
+  },
+  "categories": [
+    "monetary_policy",
+    "inflation",
+    "labour",
+    "growth",
+    "energy",
+    "treasury_auction",
+    "political"
+  ],
+  "macro_features": [
+    "DFF",
+    "DGS2",
+    "DGS10",
+    "T10YIE"
+  ],
+  "pca_explained_variance": 0.9410045146942139,
+  "surprise_rule": "z = (actual-forecast)/train-std per event type, clipped to +-5; Fed rate decision in percentage points; 0 with flag 0 when unavailable",
+  "scaling": "per-asset StandardScaler fit on observed train-window bars, clipped to +-10.0; unobserved bars = 0",
+  "tensor_shapes": {
+    "X_market": [
+      4813,
+      36,
+      5,
+      12
+    ],
+    "X_event": [
+      4813,
+      36,
+      44
+    ],
+    "X_macro": [
+      4813,
+      4
+    ]
+  }
+}
