@@ -1,0 +1,16 @@
+# Python 3.11. Exact versions used to build the dataset (2026-12-04).
+numpy==2.4.6
+pandas==3.1.2
+pyarrow==26.0.1
+scikit-learn==1.9.1
+torch==2.15.0
+transformers==5.26.0
+openpyxl==3.1.5
+matplotlib==3.11.2
+seaborn==0.13.2
+pytest==9.2.0
+requests==2.34.2
+jupyter==1.1.1
+nbformat==5.11.1
+nbconvert==7.17.2
+# Person 2 / Person 3 add their own (torch-geometric, streamlit) in their branches.

@@ -1,0 +1,25 @@
+# environment and secrets
+.venv/
+.env
+*.pyc
+__pycache__/
+.pytest_cache/
+.ipynb_checkpoints/
+.DS_Store
+~$*
+
+# data: too large for git, shared via drive (see README "Getting the data")
+data/raw/**
+data/interim/**
+data/processed/**
+!data/**/.gitkeep
+# small, human-readable contract files ARE versioned
+!data/processed/splits.json
+!data/processed/feature_schema.json
+!data/raw/events/
+!data/raw/events/investing_calendar_2019_2025.xlsx
+
+logs/
+artifacts/*
+!artifacts/.gitkeep
+Book2.xlsx
