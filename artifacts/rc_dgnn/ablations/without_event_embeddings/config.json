@@ -1,0 +1,33 @@
+{
+  "model_name": "without_event_embeddings",
+  "model": {
+    "market_dim": 32,
+    "reaction_dim": 16,
+    "event_dim": 32,
+    "graph_dim": 32,
+    "gat_heads": 2,
+    "lstm_dim": 64,
+    "lstm_layers": 1,
+    "dropout": 0.2,
+    "output_classes": 1,
+    "use_reaction": true,
+    "condition_edges_on_reaction": true,
+    "dynamic_graph": true,
+    "use_event_embeddings": false,
+    "use_event_context": true
+  },
+  "training": {
+    "learning_rate": 0.001,
+    "batch_size": 64,
+    "max_epochs": 30,
+    "patience": 5,
+    "seed": 42,
+    "gradient_clip": 1.0
+  },
+  "optimizer": "AdamW",
+  "weight_decay": 0.01,
+  "loss": "BCEWithLogitsLoss",
+  "selection_metric": "validation_macro_f1",
+  "threshold": 0.5,
+  "device": "cpu"
+}

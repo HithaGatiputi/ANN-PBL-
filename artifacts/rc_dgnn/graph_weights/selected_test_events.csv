@@ -1,0 +1,4 @@
+sample_id,event_id,event_name,event_category,tau
+E004318,EV03214,U.S. President Trump Speaks,political,2025-05-13 15:30:00+00:00
+E004403,EV03260,30-Year Bond Auction,treasury_auction,2025-06-12 17:00:00+00:00
+E004412,EV03272,S&P Global Manufacturing PMI (Jun),growth,2025-06-23 13:45:00+00:00
