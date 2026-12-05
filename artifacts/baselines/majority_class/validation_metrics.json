@@ -1,0 +1,21 @@
+{
+  "threshold": 0.5,
+  "n_samples": 683,
+  "positive_rate": 0.4802342606149341,
+  "accuracy": 0.4802342606149341,
+  "precision": 0.4802342606149341,
+  "recall": 1.0,
+  "macro_f1": 0.32443125618199803,
+  "roc_auc": 0.5,
+  "brier_score": 0.25080890358681746,
+  "confusion_matrix": [
+    [
+      0,
+      355
+    ],
+    [
+      0,
+      328
+    ]
+  ]
+}

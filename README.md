@@ -1,7 +1,52 @@
-# RC-DGNN: Reaction-Conditioned Dynamic GNN for Event-Driven Gold Forecasting
+# AurumGraph | Event-Driven Gold Intelligence
 
-ANNDL PBL. We observe the first 60 minutes of the market's reaction to a US economic release across five
-assets (Gold, USD index, US T-Bond, S&P 500, Brent oil) and predict whether gold is higher 60 minutes later.
+AurumGraph estimates whether Gold will rise in the 60 minutes following the prediction cut-off. It uses the first hour of reaction to a historical economic release across Gold, USD, Bonds, Equities, and Oil. The frozen dataset contains 4,813 samples from 2019 to 2025 at five-minute resolution. Each sample contains 24 pre-event and 12 reaction bars, followed by a separate target window.
+
+RC-DGNN builds a directed adjacency matrix for every bar. The edge generator conditions weights on observed market reactions and event context. A weighted two-head GAT feeds an LSTM, then the prediction head combines its temporal state with macro and cutoff event context.
+
+`Economic release → Market Reaction Signature → Dynamic Graph → Weighted GAT → LSTM → Gold UP/DOWN`
+
+## Run the historical dashboard
+
+From a checkout of this branch, create a Python 3.11 environment and install `requirements.txt`. In PowerShell:
+
+```powershell
+py -3.11 -m venv .venv
+.venv/Scripts/python.exe -m pip install -r requirements.txt
+.venv/Scripts/python.exe -m streamlit run app/streamlit_app.py
+```
+
+On macOS or Linux, substitute `python3.11` and `.venv/bin/python`. Place the team's original processed files in `data/processed/`, including `tensors.npz`, `samples.parquet`, and `events.parquet`. Keep the checked-in `feature_schema.json`, `splits.json`, and `reaction_features.npz`. Download the original dataset as described below. The dashboard reads saved checkpoints and evaluation artifacts on demand. Startup does not train or rebuild data.
+
+The seven pages cover the overview, historical checkpoint inference, reaction signatures and masks, learned graphs with a time slider and reaction masking, model performance, ablations, and errors and dataset insights. Outcomes can be revealed separately from cutoff-time inputs.
+
+## Reproducing experiments
+
+Run from the repository root with the environment's Python:
+
+```bash
+python -m src.reaction.signature
+python -m src.training.train_rc_dgnn --variant rc_dgnn
+python -m src.baselines.train_baselines
+python -m src.evaluation.comparative
+python -m src.visualization.evaluation_plots
+```
+
+The RC-DGNN trainer also supports `--variant all` for ablations. Baseline training reuses the existing no-reaction ablation for the equivalent event-conditioned dynamic graph entry in the comparison. The static correlation baseline is a distinct model from the learned-static ablation. Regeneration commands write to the experiment artifact paths. Keep a copy of published artifacts if you want to compare a new run, and restart the app to refresh its caches.
+
+Results use the same frozen test IDs and a decision threshold of 0.5. Macro F1 is the primary metric. Detailed results are in [the comparison CSV](artifacts/evaluation/model_comparison.csv), [class metrics](artifacts/evaluation/class_metrics.json), and [the ablation CSV](artifacts/rc_dgnn/ablation_results.csv). Learned graph weights represent predictive relationships. FinBERT sentiment, missing price bars, overlapping releases, and historical distribution shifts can affect results. This is a historical demonstration.
+
+## Held-out model comparison
+
+| Model | Accuracy | Macro F1 | ROC-AUC | Brier |
+|---|---:|---:|---:|---:|
+| LSTM (Market Only) | 0.5318 | 0.5295 | 0.5347 | 0.3306 |
+| RC-DGNN (Proposed) | 0.5356 | 0.5076 | 0.5227 | 0.2510 |
+| Static GNN + LSTM | 0.5256 | 0.5066 | 0.5083 | 0.2512 |
+| LSTM + FinBERT | 0.5044 | 0.5041 | 0.5256 | 0.3034 |
+| Persistence (Prev 60m) | 0.4806 | 0.4774 | 0.4844 | 0.2591 |
+| Event Dynamic GNN | 0.4744 | 0.4387 | 0.5548 | 0.2499 |
+| Majority Class | 0.5618 | 0.3597 | 0.5000 | 0.2484 |
 
 - **Data contract (read first):** [DATA_CONTRACT.md](DATA_CONTRACT.md): sample timing, splits, tensor shapes.
 - **Data card:** [data/data_card.md](data/data_card.md): sources, counts, limitations (generated from the build).
@@ -67,6 +112,14 @@ data/processed/   built dataset (git-ignored except splits.json, feature_schema.
 src/data/         downloaders, event parser, dataset loader, data card
 src/preprocessing market panel, features, samples & splits, tensors
 src/nlp/          FinBERT
+src/reaction/     causal reaction signatures
+src/graph/        dynamic adjacency and weighted GAT
+src/models/       RC-DGNN checkpoint architecture
+src/training/     RC-DGNN training and ablations
+src/baselines/    statistical and neural baselines
+src/evaluation/   aligned metrics and error analysis
+app/              Streamlit dashboard
+artifacts/        checkpoints, predictions, and evaluation exports
 scripts/          run_data_pipeline.py
 reports/figures/  EDA and result figures
 tests/test_data/  contract checks (35 tests)

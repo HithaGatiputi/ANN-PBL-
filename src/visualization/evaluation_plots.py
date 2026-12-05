@@ -12,6 +12,7 @@ import seaborn as sns
 from src.data.dataset import PROC, ROOT
 from src.evaluation.comparative import (
     ARTIFACTS_DIR,
+    EVAL_DIR,
     MODEL_DISPLAY_NAMES,
     discover_ablation_artifacts,
     discover_model_artifacts,
@@ -274,7 +275,11 @@ def generate_all_evaluation_plots(
     abl_dirs = discover_ablation_artifacts(artifacts_root)
 
     saved: list[Path] = []
-    comp_df = evaluate_model_suite(model_dirs, samples_meta, event_only=False, n_bootstrap=500)
+    comparison_path = EVAL_DIR / "model_comparison.csv"
+    if artifacts_root == ARTIFACTS_DIR and comparison_path.is_file():
+        comp_df = pd.read_csv(comparison_path)
+    else:
+        comp_df = evaluate_model_suite(model_dirs, samples_meta, n_bootstrap=500)
     if not comp_df.empty:
         p = fig_dir / "01_model_comparison.png"
         plot_model_comparison(comp_df, p)
@@ -298,7 +303,11 @@ def generate_all_evaluation_plots(
         saved.append(p)
 
     if abl_dirs:
-        abl_df = evaluate_model_suite(abl_dirs, samples_meta, event_only=False, n_bootstrap=500)
+        ablation_path = EVAL_DIR / "ablation_comparison.csv"
+        if artifacts_root == ARTIFACTS_DIR and ablation_path.is_file():
+            abl_df = pd.read_csv(ablation_path)
+        else:
+            abl_df = evaluate_model_suite(abl_dirs, samples_meta, n_bootstrap=500)
         if not abl_df.empty:
             p = fig_dir / "06_ablation_study.png"
             plot_ablation_chart(abl_df, p)
@@ -320,6 +329,7 @@ def generate_all_evaluation_plots(
 
 
 if __name__ == "__main__":
+    plt.switch_backend("Agg")
     paths = generate_all_evaluation_plots()
     print(f"Generated {len(paths)} evaluation figures:")
     for p in paths:

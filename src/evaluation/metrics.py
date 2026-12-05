@@ -5,6 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import json
+
 import numpy as np
 import pandas as pd
 from sklearn.calibration import calibration_curve
@@ -64,7 +66,7 @@ def compute_classification_metrics(
         "accuracy": float(accuracy_score(yt, y_pred)),
         "precision": float(precision_score(yt, y_pred, pos_label=1, zero_division=0)),
         "recall": float(recall_score(yt, y_pred, pos_label=1, zero_division=0)),
-        "macro_f1": float(f1_score(yt, y_pred, average="macro", zero_division=0)),
+        "macro_f1": float(f1_score(yt, y_pred, labels=[0, 1], average="macro", zero_division=0)),
         "roc_auc": roc_auc,
         "brier_score": float(brier_score_loss(yt, np.clip(yp, 0.0, 1.0))),
         "confusion_matrix": cm.tolist(),
@@ -332,7 +334,22 @@ def load_predictions_with_meta(
     samples_meta: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Load a prediction CSV and enrich with sample metadata if available."""
-    df = pd.read_csv(csv_path)
+    df = pd.read_csv(csv_path, dtype={"sample_id": str})
+    if df["sample_id"].isna().any() or not df["sample_id"].is_unique:
+        raise ValueError(f"{csv_path}: missing or duplicate sample IDs")
+    if not df["y_true"].isin([0, 1]).all() or not df["y_prob"].between(0, 1).all():
+        raise ValueError(f"{csv_path}: invalid binary labels or probabilities")
+    if samples_meta is not None and {"split", "y"}.issubset(samples_meta):
+        expected = samples_meta.loc[samples_meta["split"].eq("test")].set_index("sample_id")
+        split_file = Path(__file__).resolve().parents[2] / "data/processed/splits.json"
+        split_ids = json.loads(split_file.read_text(encoding="utf-8"))["test"]["sample_ids"]
+        if not expected.index.is_unique or set(expected.index) != set(split_ids):
+            raise ValueError("Sample metadata differs from the frozen test split")
+        if set(df["sample_id"]) != set(split_ids):
+            raise ValueError(f"{csv_path}: prediction IDs differ from the frozen test split")
+        df = df.set_index("sample_id").loc[split_ids].reset_index()
+        if not np.array_equal(df["y_true"], expected.loc[split_ids, "y"]):
+            raise ValueError(f"{csv_path}: target labels differ from metadata")
     if samples_meta is not None and not samples_meta.empty:
         join_cols = [
             c for c in (
@@ -342,7 +359,7 @@ def load_predictions_with_meta(
             if c in samples_meta.columns and c not in df.columns
         ]
         if join_cols:
-            df = df.merge(samples_meta[["sample_id", *join_cols]], on="sample_id", how="left")
+            df = df.merge(samples_meta[["sample_id", *join_cols]], on="sample_id", how="left", validate="one_to_one")
     return df
 
 

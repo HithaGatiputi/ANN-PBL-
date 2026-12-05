@@ -108,6 +108,7 @@ def _run_neural_epoch(
 
 def _eval_statistical_baseline(
     name: str,
+    train_loader,
     val_loader,
     test_loader,
     samples_meta: pd.DataFrame,
@@ -115,9 +116,7 @@ def _eval_statistical_baseline(
 ) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     if name == "majority_class":
-        y_train = val_loader.dataset.arr["y"][val_loader.dataset.pos]
-        # Fit strictly on training dataset
-        train_ds = make_loaders(batch_size=64)[0].dataset
+        train_ds = train_loader.dataset
         y_train = train_ds.arr["y"][train_ds.pos]
         clf = MajorityBaseline().fit(y_train)
 
@@ -246,6 +245,8 @@ def run_all_baselines(models: list[str] | None = None, cfg: TrainConfig | None =
     cfg = cfg or TrainConfig()
     _seed_everything(cfg.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if device.type == "cpu":
+        torch.set_num_threads(min(torch.get_num_threads(), 2))
     train_dl, val_dl, test_dl = make_loaders(batch_size=cfg.batch_size, seed=cfg.seed)
     samples_meta = pd.read_parquet(PROC / "samples.parquet")
 
@@ -260,7 +261,6 @@ def run_all_baselines(models: list[str] | None = None, cfg: TrainConfig | None =
         "market_lstm",
         "market_event_lstm",
         "static_gnn_lstm",
-        "event_dynamic_gnn",
     ]
     selected = models or all_names
     results: list[dict] = []
@@ -269,7 +269,7 @@ def run_all_baselines(models: list[str] | None = None, cfg: TrainConfig | None =
         _seed_everything(cfg.seed)
         out_dir = BASELINES_DIR / name
         if name in ("majority_class", "persistence"):
-            res = _eval_statistical_baseline(name, val_dl, test_dl, samples_meta, out_dir)
+            res = _eval_statistical_baseline(name, train_dl, val_dl, test_dl, samples_meta, out_dir)
         elif name == "market_lstm":
             res = train_neural_baseline(name, MarketLSTM(bcfg), train_dl, val_dl, test_dl, samples_meta, cfg, out_dir, device)
         elif name == "market_event_lstm":

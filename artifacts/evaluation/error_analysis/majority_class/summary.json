@@ -1,0 +1,165 @@
+{
+  "model_name": "majority_class",
+  "overall": {
+    "threshold": 0.5,
+    "n_samples": 801,
+    "positive_rate": 0.5617977528089888,
+    "accuracy": 0.5617977528089888,
+    "precision": 0.5617977528089888,
+    "recall": 1.0,
+    "macro_f1": 0.3597122302158273,
+    "roc_auc": 0.5,
+    "brier_score": 0.24838331460297505,
+    "confusion_matrix": [
+      [
+        0,
+        351
+      ],
+      [
+        0,
+        450
+      ]
+    ]
+  },
+  "counts": {
+    "TP": 450,
+    "TN": 0,
+    "FP": 351,
+    "FN": 0
+  },
+  "event_vs_nonevent": {
+    "event": {
+      "threshold": 0.5,
+      "n_samples": 268,
+      "positive_rate": 0.5298507462686567,
+      "accuracy": 0.5298507462686567,
+      "precision": 0.5298507462686567,
+      "recall": 1.0,
+      "macro_f1": 0.3463414634146341,
+      "roc_auc": 0.5,
+      "brier_score": 0.24933337577674886,
+      "confusion_matrix": [
+        [
+          0,
+          126
+        ],
+        [
+          0,
+          142
+        ]
+      ]
+    },
+    "non_event": {
+      "threshold": 0.5,
+      "n_samples": 533,
+      "positive_rate": 0.5778611632270169,
+      "accuracy": 0.5778611632270169,
+      "precision": 0.5778611632270169,
+      "recall": 1.0,
+      "macro_f1": 0.36623067776456597,
+      "roc_auc": 0.5,
+      "brier_score": 0.2479056102979631,
+      "confusion_matrix": [
+        [
+          0,
+          225
+        ],
+        [
+          0,
+          308
+        ]
+      ]
+    }
+  },
+  "by_volatility": {
+    "high_volatility": {
+      "threshold": 0.5,
+      "n_samples": 401,
+      "positive_rate": 0.6109725685785536,
+      "accuracy": 0.6109725685785536,
+      "precision": 0.6109725685785536,
+      "recall": 1.0,
+      "macro_f1": 0.37925696594427244,
+      "roc_auc": 0.5,
+      "brier_score": 0.2469209214635377,
+      "confusion_matrix": [
+        [
+          0,
+          156
+        ],
+        [
+          0,
+          245
+        ]
+      ],
+      "vol_median_cutoff": 0.16174589097499847
+    },
+    "low_volatility": {
+      "threshold": 0.5,
+      "n_samples": 400,
+      "positive_rate": 0.5125,
+      "accuracy": 0.5125,
+      "precision": 0.5125,
+      "recall": 1.0,
+      "macro_f1": 0.33884297520661155,
+      "roc_auc": 0.5,
+      "brier_score": 0.24984936372526095,
+      "confusion_matrix": [
+        [
+          0,
+          195
+        ],
+        [
+          0,
+          205
+        ]
+      ],
+      "vol_median_cutoff": 0.16174589097499847
+    }
+  },
+  "by_move_size": {
+    "large_move": {
+      "threshold": 0.5,
+      "n_samples": 401,
+      "positive_rate": 0.5660847880299252,
+      "accuracy": 0.5660847880299252,
+      "precision": 0.5660847880299252,
+      "recall": 1.0,
+      "macro_f1": 0.3614649681528662,
+      "roc_auc": 0.5,
+      "brier_score": 0.24825582391902412,
+      "confusion_matrix": [
+        [
+          0,
+          174
+        ],
+        [
+          0,
+          227
+        ]
+      ]
+    },
+    "small_move": {
+      "threshold": 0.5,
+      "n_samples": 400,
+      "positive_rate": 0.5575,
+      "accuracy": 0.5575,
+      "precision": 0.5575,
+      "recall": 1.0,
+      "macro_f1": 0.3579454253611557,
+      "roc_auc": 0.5,
+      "brier_score": 0.24851112401363587,
+      "confusion_matrix": [
+        [
+          0,
+          177
+        ],
+        [
+          0,
+          223
+        ]
+      ]
+    }
+  },
+  "overfitting": {}
+}

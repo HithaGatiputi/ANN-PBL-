@@ -61,8 +61,6 @@ def analyze_model_errors(
     if "event_category" in df.columns:
         ev_df = df[df.get("is_event", True) == True]
         for cat, grp in ev_df.groupby("event_category", dropna=True):
-            if len(grp) < 2:
-                continue
             m = compute_classification_metrics(grp["y_true"].to_numpy(), grp["y_prob"].to_numpy(), threshold)
             m["event_category"] = str(cat)
             category_rows.append(m)
@@ -71,9 +69,11 @@ def analyze_model_errors(
     volatility_breakdown: dict[str, Any] = {}
     t_path = tensors_path or (PROC / "tensors.npz")
     if t_path.exists() and "idx" in samples_meta.columns:
-        t_data = np.load(t_path, allow_pickle=False)
-        # X_market feature index 8 is vol_12 for Gold (asset 0) at cutoff bar (-1)
-        vol_all = t_data["X_market"][:, -1, 0, 8]
+        # X_market feature index 8 is vol_12 for Gold at the cutoff.
+        with np.load(t_path, allow_pickle=False) as tensors:
+            if not np.array_equal(tensors["sample_id"], samples_meta.sort_values("idx")["sample_id"]):
+                raise ValueError("Volatility tensors and sample metadata are misaligned")
+            vol_all = tensors["X_market"][:, -1, 0, 8].copy()
         idx_map = samples_meta.set_index("sample_id")["idx"].to_dict()
         vols = np.array([vol_all[idx_map[sid]] if sid in idx_map else np.nan for sid in df["sample_id"]])
         df["gold_vol_12"] = vols
@@ -134,7 +134,9 @@ def analyze_model_errors(
         "by_volatility": volatility_breakdown,
         "by_move_size": move_size_breakdown,
         "overfitting": overfitting,
-        "top_failures": mistakes[cols].head(25),
+        "top_failures": mistakes.groupby("error_type", sort=False).head(5)[cols],
+        "top_correct": df[df["correct"]].sort_values("confidence", ascending=False)
+            .groupby("error_type", sort=False).head(5)[cols],
         "predictions_enriched": df,
     }
 
@@ -168,4 +170,5 @@ def export_error_analysis(
         res["by_event_category"].to_csv(out / "by_event_category.csv", index=False)
     if isinstance(res["top_failures"], pd.DataFrame) and not res["top_failures"].empty:
         res["top_failures"].to_csv(out / "top_failures.csv", index=False)
+    res["top_correct"].to_csv(out / "top_correct.csv", index=False)
     return res

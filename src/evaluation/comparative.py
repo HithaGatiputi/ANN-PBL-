@@ -14,6 +14,7 @@ from src.evaluation.metrics import (
     DEFAULT_THRESHOLD,
     bootstrap_metric_ci,
     compute_classification_metrics,
+    compute_classification_report,
     load_predictions_with_meta,
     load_samples_metadata,
     mcnemar_test,
@@ -51,6 +52,9 @@ def discover_model_artifacts(artifacts_root: Path = ARTIFACTS_DIR) -> dict[str, 
     if (rc_dir / "test_predictions.csv").exists():
         found["rc_dgnn"] = rc_dir
 
+    no_reaction = rc_dir / "ablations" / "without_reaction_conditioning"
+    if "event_dynamic_gnn" not in found and (no_reaction / "test_predictions.csv").is_file():
+        found["event_dynamic_gnn"] = no_reaction
     return found
 
 
@@ -114,7 +118,7 @@ def evaluate_model_suite(
             "inference_time_ms": test_json.get("inference_time_ms", np.nan),
         })
 
-    return pd.DataFrame(rows)
+    return pd.DataFrame(rows).sort_values("macro_f1", ascending=False) if rows else pd.DataFrame()
 
 
 def compute_pairwise_significance(
@@ -196,6 +200,18 @@ def run_comparative_evaluation(
     if not sig_df.empty:
         sig_df.to_csv(output_dir / "statistical_tests.csv", index=False)
 
+    details = {}
+    for name, folder in model_dirs.items():
+        predictions = load_predictions_with_meta(folder / "test_predictions.csv", samples_meta)
+        labels, probs = predictions["y_true"], predictions["y_prob"]
+        details[name] = {
+            "metrics": compute_classification_metrics(labels, probs),
+            "classes": compute_classification_report(labels, probs, as_dict=True),
+        }
+    (output_dir / "class_metrics.json").write_text(
+        json.dumps(details, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+    )
+
     return {
         "all_samples": all_comp,
         "events_only": ev_comp,
@@ -205,7 +221,11 @@ def run_comparative_evaluation(
 
 
 if __name__ == "__main__":
+    from src.evaluation.error_analysis import export_error_analysis
+
     out = run_comparative_evaluation()
+    for name, directory in discover_model_artifacts().items():
+        export_error_analysis(name, directory)
     for k, df in out.items():
         print(f"=== {k} ({len(df)} rows) ===")
         if not df.empty:

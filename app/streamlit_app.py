@@ -1,11 +1,8 @@
-"""RC-DGNN Interactive Quantitative Dashboard (Person 3 Deliverable).
-
-Run from repository root:
-    streamlit run app/streamlit_app.py
-"""
+"""AurumGraph historical forecasting and evaluation dashboard."""
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -13,379 +10,293 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import streamlit as st
 
-from app.charts import (
-    fig_ablation_bar,
-    fig_asset_movements,
-    fig_calibration_overlay,
-    fig_category_performance,
-    fig_dynamic_graph_comparison,
-    fig_loss_curves,
-    fig_model_comparison_bar,
-    fig_reaction_signature_heatmap,
-    fig_roc_overlay,
-)
+from app import charts
 from app.data_loader import (
-    get_available_models,
-    get_display_name,
-    infer_sample_with_graph,
-    load_comparative_tables,
-    load_error_analysis,
-    load_sample_tensors_by_id,
-    load_samples_and_events,
-    load_splits,
+    ASSETS, REACTION_FEATURE_NAMES, get_available_models, get_display_name,
+    has_full_tensors, infer_sample_with_graph, load_comparative_tables,
+    load_error_analysis, load_sample_tensors_by_id, load_samples_and_events, load_splits,
 )
-from src.evaluation.metrics import compute_classification_metrics
+from src.evaluation.metrics import compute_classification_metrics, compute_classification_report, load_predictions_with_meta
 
-st.set_page_config(
-    page_title="RC-DGNN | Event-Driven Gold Forecasting",
-    page_icon="🪙",
-    layout="wide",
-    initial_sidebar_state="expanded",
+ARTIFACTS = ROOT / "artifacts"
+MINUTES = np.arange(-115, 65, 5)
+PAGES = ("Overview", "Interactive Forecasting", "Market Reaction Signature",
+         "Dynamic Financial Graph", "Model Performance", "Ablation Study", "Error Analysis")
+FEATURE_GUIDE = (
+    "First observed abnormal bar / 12. Threshold is three baseline volatility scales.",
+    "Sign of log displacement from the last observed pre-event close.",
+    "Absolute log displacement / baseline volatility scale, capped at 10.",
+    "Log post/pre volatility ratio, clipped to +/-10. Each estimate needs two adjacent returns.",
+    "First bar reaching the largest absolute displacement observed so far / 12, after detection.",
+    "Consecutive observed abnormal bars of the same sign / 12, available after detection.",
+    "One minus current absolute displacement / observed peak, available after that peak.",
 )
 
-CUSTOM_CSS = """
-<style>
-    .stApp {
-        background-color: #0E1117;
-        color: #E6EDF3;
-    }
-    .hero-banner {
-        background: linear-gradient(135deg, #161B22 0%, #1F2937 65%, #2D220B 100%);
-        border: 1px solid #30363D;
-        border-left: 5px solid #F59E0B;
-        border-radius: 12px;
-        padding: 1.25rem 1.5rem;
-        margin-bottom: 1.2rem;
-    }
-    .hero-title {
-        font-size: 1.65rem;
-        font-weight: 700;
-        color: #F9FAFB;
-        margin: 0;
-    }
-    .hero-sub {
-        font-size: 0.95rem;
-        color: #9CA3AF;
-        margin-top: 0.35rem;
-    }
-    .metric-card {
-        background: #161B22;
-        border: 1px solid #30363D;
-        border-radius: 10px;
-        padding: 0.9rem 1.1rem;
-        text-align: left;
-    }
-    .metric-label {
-        font-size: 0.78rem;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        color: #8B949E;
-        margin-bottom: 0.25rem;
-    }
-    .metric-value {
-        font-size: 1.45rem;
-        font-weight: 700;
-        color: #F9FAFB;
-    }
-    .badge-up {
-        display: inline-block;
-        padding: 0.2rem 0.65rem;
-        border-radius: 999px;
-        background: rgba(16, 185, 129, 0.18);
-        color: #34D399;
-        border: 1px solid #10B981;
-        font-weight: 600;
-        font-size: 0.82rem;
-    }
-    .badge-down {
-        display: inline-block;
-        padding: 0.2rem 0.65rem;
-        border-radius: 999px;
-        background: rgba(239, 68, 68, 0.18);
-        color: #F87171;
-        border: 1px solid #EF4444;
-        font-weight: 600;
-        font-size: 0.82rem;
-    }
-    .badge-neutral {
-        display: inline-block;
-        padding: 0.2rem 0.65rem;
-        border-radius: 999px;
-        background: rgba(245, 158, 11, 0.16);
-        color: #FBBF24;
-        border: 1px solid #F59E0B;
-        font-weight: 600;
-        font-size: 0.82rem;
-    }
-</style>
-"""
-st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
+
+def show(fig) -> None:
+    st.pyplot(fig)
+    plt.close(fig)
 
 
-def _metric_card(label: str, value: str, sub: str = "") -> str:
-    sub_html = f"<div style='font-size:0.78rem;color:#8B949E;margin-top:2px'>{sub}</div>" if sub else ""
-    return (
-        f"<div class='metric-card'>"
-        f"<div class='metric-label'>{label}</div>"
-        f"<div class='metric-value'>{value}</div>"
-        f"{sub_html}</div>"
+def time_label(value) -> str:
+    return f"{value:%Y-%m-%d %H:%M UTC}" if pd.notna(value) else "Unavailable"
+
+
+def choose_event(samples):
+    if not has_full_tensors() or not (ROOT / "data/processed/reaction_features.npz").is_file():
+        st.info("Place the finalized tensors, sample metadata and reaction archive in data/processed/ to explore events.")
+        return None
+    ids = load_splits()["test"]["sample_ids"]
+    test = samples[samples["sample_id"].isin(ids) & samples["is_event"]].sort_values("tau", ascending=False)
+    if test.empty:
+        st.info("There are no eligible test events.")
+        return None
+    category = st.sidebar.selectbox("Event category", ["All"] + sorted(test["event_category"].dropna().unique()))
+    if category != "All":
+        test = test[test["event_category"].eq(category)]
+    dates = test["tau"].dt.date
+    selected = st.sidebar.date_input("UTC date range", (dates.min(), dates.max()), key=f"dates_{category}")
+    if len(selected) != 2:
+        st.info("Select both dates to list matching events.")
+        return None
+    test = test.loc[dates.between(*selected)].set_index("sample_id")
+    if test.empty:
+        st.info("No test events match these filters.")
+        return None
+    options = list(test.index)
+    previous = st.session_state.get("selected_event")
+    sid = st.sidebar.selectbox(
+        "Historical test sample", options, index=options.index(previous) if previous in options else 0,
+        format_func=lambda key: f"{test.at[key, 'tau']:%Y-%m-%d} | {test.at[key, 'event_name']} ({key})",
     )
+    st.session_state.selected_event = sid
+    return sid, test.loc[sid]
 
 
-def main() -> None:
-    samples, events = load_samples_and_events()
+def overview():
+    st.header("Event-driven gold forecasting")
+    st.write("Observe the first hour after an economic release and estimate whether gold will rise during the following hour.")
     splits = load_splits()
-    model_dirs = get_available_models()
+    cols = st.columns(4)
+    cols[0].metric("Historical samples", f"{sum(len(splits[k]['sample_ids']) for k in ('train','val','test')):,}")
+    cols[1].metric("Markets", len(ASSETS))
+    cols[2].metric("Reaction window", "60 min")
+    cols[3].metric("Forecast horizon", "60 min")
+    config = json.loads((ROOT / "configs/data_config.json").read_text())
+    st.caption(f"{config['start_date']} to {config['end_date']} | Five-minute bars | {', '.join(ASSETS)}")
+    st.subheader("How the forecast is made")
+    st.info("Economic event → Market Reaction Signature → Dynamic Graph → Weighted GAT → LSTM → Gold UP/DOWN")
+    st.write("The edge generator learns a separate graph for each bar, conditioning asset relationships on the observed reaction and available event information. A weighted attention network passes messages between assets before the LSTM forecasts direction.")
+    path = ARTIFACTS / "rc_dgnn/test_metrics.json"
+    if path.is_file():
+        result = json.loads(path.read_text())
+        st.subheader(f"Held-out performance · {result['n_samples']:,} samples")
+        for col, (key, label) in zip(st.columns(4), (("macro_f1", "Macro F1"), ("accuracy", "Accuracy"), ("roc_auc", "ROC-AUC"), ("brier_score", "Brier score"))):
+            col.metric(label, f"{result[key]:.4f}")
 
-    # Hero Banner
-    st.markdown(
-        """
-        <div class="hero-banner">
-            <div class="hero-title">🪙 RC-DGNN: Reaction-Conditioned Dynamic Graph Neural Network</div>
-            <div class="hero-sub">
-                Event-Driven 60-Minute Gold Direction Forecasting &bull; 5-Asset Cross-Market Graph (Gold, USD, Bonds, Equities, Oil) &bull; FinBERT + Market Reaction Signatures
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
 
-    # Sidebar Overview
-    with st.sidebar:
-        st.header("System Status")
-        st.caption(f"**Dataset Splits** (Chronological, Purged & Embargoed)")
-        c1, c2, c3 = st.columns(3)
-        c1.metric("Train", len(splits["train"]["sample_ids"]))
-        c2.metric("Val", len(splits["val"]["sample_ids"]))
-        c3.metric("Test", len(splits["test"]["sample_ids"]))
+def forecasting(sid, row, tensors, events):
+    st.subheader(row["event_name"])
+    match = events.loc[events["event_id"].eq(row["event_id"])] if "event_id" in events else events
+    event = match.iloc[0] if not match.empty else {}
+    st.caption(f"Release {time_label(event.get('timestamp_utc', row['tau']))} · {row['event_category']} · Sample {sid}")
+    if pd.notna(event.get("text")):
+        st.write(event["text"])
+    for col, key in zip(st.columns(3), ("actual", "forecast", "previous")):
+        value = event.get(f"{key}_text")
+        if pd.isna(value) or not str(value).strip():
+            value = event.get(key)
+        col.metric(key.title(), str(value) if pd.notna(value) else "Unavailable")
+    st.write("**FinBERT sentiment**")
+    for col, key in zip(st.columns(3), ("positive", "neutral", "negative")):
+        value = event.get(f"sent_{key}")
+        col.metric(key.title(), f"{value:.1%}" if pd.notna(value) else "Unavailable")
+    if (ARTIFACTS / "rc_dgnn/best_model.pt").is_file():
+        p_up, _ = infer_sample_with_graph(sid)
+        for col, label, value in zip(st.columns(3), ("P(UP)", "P(DOWN)", "Predicted direction"),
+                                     (f"{p_up:.1%}", f"{1-p_up:.1%}", "UP" if p_up >= 0.5 else "DOWN")):
+            col.metric(label, value)
+    else:
+        st.info("The saved RC-DGNN checkpoint is required for a forecast.")
+        p_up = None
+    st.caption(f"Prediction cutoff {time_label(row['cutoff'])}. The chart ends at this cutoff.")
+    show(charts.fig_asset_movements(np.where(tensors["bar_observed"], tensors["raw_close"], np.nan)))
+    if st.checkbox("Reveal observed outcome", key=f"reveal_{sid}"):
+        actual = int(row["y"])
+        st.write(f"**Observed {'UP' if actual else 'DOWN'}** at {time_label(row['target_time'])}. "
+                 f"Gold close moved from {row['gold_close_c']:,.2f} to {row['gold_close_h']:,.2f} "
+                 f"({np.expm1(row['r']):+.3%}).")
+        if p_up is not None:
+            st.write("Prediction was correct." if (p_up >= 0.5) == actual else "Prediction was incorrect.")
+    st.caption("Historical demonstration using held-out samples.")
 
-        st.divider()
-        st.caption("**Available Evaluated Models**")
-        for m in model_dirs:
-            icon = "⭐" if m == "rc_dgnn" else "•"
-            st.write(f"{icon} {get_display_name(m)}")
 
-        if len(model_dirs) <= 1:
-            st.info(
-                "Only `rc_dgnn` artifacts found. Run `python -m src.baselines.train_baselines` "
-                "to populate all 6 baseline comparisons."
-            )
+def reaction(tensors):
+    values = tensors["X_reaction"].numpy()
+    mask = tensors["reaction_mask"].numpy()
+    if not mask.any():
+        st.info("No observed reaction features are available for this sample.")
+        return
+    show(charts.fig_reaction_signature_heatmap(values, mask))
+    st.caption("Gray cells are unavailable. Fractions, signs, volatility ratios, and normalized magnitudes use different scales.")
+    feature = st.selectbox("Feature over time", REACTION_FEATURE_NAMES)
+    i = REACTION_FEATURE_NAMES.index(feature)
+    st.write(FEATURE_GUIDE[i])
+    evolution = pd.DataFrame(np.where(mask[:, :, i], values[:, :, i], np.nan), index=MINUTES, columns=ASSETS)
+    evolution.index.name = "Minutes from anchor grid"
+    st.line_chart(evolution.loc[5:])
+    with st.expander("Availability mask and feature definitions"):
+        st.dataframe(pd.DataFrame(mask[-1], index=ASSETS, columns=REACTION_FEATURE_NAMES))
+        for name, definition in zip(REACTION_FEATURE_NAMES, FEATURE_GUIDE):
+            st.write(f"**{name}** · {definition}")
+        st.caption("The pre-event scale is the sample standard deviation of adjacent observed log returns, floored at 1e-6.")
 
-    tab1, tab2, tab3, tab4 = st.tabs([
-        "🔍 Event Explorer & Dynamic Graph",
-        "📊 Model Comparison & Significance",
-        "🧪 Ablation & Training Dynamics",
-        "🩺 Error Analysis & Regimes",
-    ])
 
-    # ------------------------------------------------------------------
-    # TAB 1: EVENT EXPLORER & LIVE RC-DGNN INFERENCE
-    # ------------------------------------------------------------------
-    with tab1:
-        test_events = samples[(samples["split"] == "test") & (samples["is_event"] == True)].copy()
-        if "cutoff" in test_events.columns:
-            test_events = test_events.sort_values("cutoff", ascending=False)
+def graph(sid):
+    if not (ARTIFACTS / "rc_dgnn/best_model.pt").is_file():
+        st.info("Graph generation requires the saved RC-DGNN checkpoint.")
+        return
+    _, adj = infer_sample_with_graph(sid)
+    st.caption("Edges are learned predictive relationships. The heatmaps show adjacency priors before head-specific GAT attention.")
+    show(charts.fig_dynamic_graph_comparison(adj))
+    minute = st.select_slider("Minutes from anchor grid", options=list(MINUTES), value=30)
+    bar = np.flatnonzero(MINUTES == minute)[0]
+    show(charts.fig_graph_snapshot(adj[bar], f"Graph at {minute:+d} min"))
+    sender, receiver = st.columns(2)
+    s = ASSETS.index(sender.selectbox("Sender", ASSETS, index=1))
+    r = ASSETS.index(receiver.selectbox("Receiver", ASSETS))
+    lines = {"Learned weight": adj[:, r, s]}
+    if st.checkbox("Compare with reaction inputs masked"):
+        _, masked = infer_sample_with_graph(sid, remove_reaction=True)
+        lines["Reaction inputs masked"] = masked[:, r, s]
+        st.caption("Sensitivity demonstration using the same checkpoint, market inputs, and event context.")
+        show(charts.fig_graph_snapshot(masked[bar], f"Reaction inputs masked at {minute:+d} min"))
+    st.line_chart(pd.DataFrame(lines, index=pd.Index(MINUTES, name="Minutes from anchor grid")))
+
+
+def performance(samples):
+    event_only = st.toggle("Event samples only")
+    comparison, _, _ = load_comparative_tables(event_only)
+    dirs = get_available_models()
+    if comparison.empty or not dirs:
+        st.info("Run python -m src.evaluation.comparative to generate comparison artifacts.")
+        return
+    comparison = comparison.sort_values("macro_f1", ascending=False)
+    columns = ["display_name", "n_samples", "accuracy", "precision", "recall", "macro_f1", "roc_auc", "brier_score"]
+    st.dataframe(comparison[columns], hide_index=True)
+    metric = st.selectbox("Comparison metric", ["macro_f1", "accuracy", "roc_auc", "brier_score"])
+    show(charts.fig_score_bar(comparison, metric))
+    name = st.selectbox("Confusion matrix and class metrics", list(dirs), index=list(dirs).index("rc_dgnn") if "rc_dgnn" in dirs else 0, format_func=get_display_name)
+    predictions = load_predictions_with_meta(dirs[name] / "test_predictions.csv", samples)
+    if event_only:
+        predictions = predictions.loc[predictions["is_event"]]
+    y, p = predictions["y_true"], predictions["y_prob"]
+    left, right = st.columns(2)
+    with left:
+        show(charts.fig_confusion(compute_classification_metrics(y, p)["confusion_matrix"]))
+    with right:
+        report = compute_classification_report(y, p, as_dict=True)
+        st.dataframe(pd.DataFrame({key: report[key] for key in ("DOWN (0)", "UP (1)")}).T)
+    left, right = st.columns(2)
+    with left:
+        show(charts.fig_roc_overlay(dirs, samples, event_only))
+    with right:
+        show(charts.fig_calibration_overlay(dirs, samples, event_only))
+    if any((path / "training_history.csv").is_file() for path in dirs.values()):
+        show(charts.fig_loss_curves(dirs))
+
+
+def ablations():
+    path = ARTIFACTS / "rc_dgnn/ablation_results.csv"
+    if not path.is_file():
+        st.info("Ablation results are unavailable.")
+        return
+    frame = pd.read_csv(path)
+    frame["display_name"] = frame["model_name"].map(get_display_name)
+    st.dataframe(frame[["display_name", "best_epoch", "val_macro_f1", "test_macro_f1", "test_roc_auc"]], hide_index=True)
+    show(charts.fig_ablation_bar(frame.rename(columns={"test_macro_f1": "macro_f1", "test_roc_auc": "roc_auc", "test_accuracy": "accuracy"})))
+    st.markdown("""
+- **No reaction:** remove the reaction branch entirely.
+- **Static graph:** learn one shared adjacency while retaining node reaction features.
+- **No FinBERT PCA:** remove text embeddings and retain sentiment, category and surprise.
+- **Reaction node-only:** retain node reaction features and omit them from edge generation.
+""")
+    st.caption("Macro F1 evaluates decisions at 0.5. ROC-AUC evaluates ranking across thresholds.")
+
+
+def errors(samples):
+    err = load_error_analysis()
+    if not err:
+        st.info("Regenerate evaluation artifacts to view error analysis.")
+        return
+    for col, (key, count) in zip(st.columns(4), err["counts"].items()):
+        col.metric({"TP":"Correct UP", "TN":"Correct DOWN", "FP":"False UP", "FN":"Missed UP"}[key], count)
+    rows = [{"Group": key, **metrics} for group in ("event_vs_nonevent", "by_volatility")
+            for key, metrics in err[group].items()]
+    if rows:
+        st.dataframe(pd.DataFrame(rows)[["Group", "n_samples", "accuracy", "precision", "recall", "macro_f1", "roc_auc", "brier_score"]], hide_index=True)
+        st.caption("Volatility groups use the median cutoff Gold vol_12 feature on test samples. Small groups give unstable estimates.")
+    by_category = err.get("by_event_category")
+    if by_category is not None and not by_category.empty:
+        show(charts.fig_category_performance(by_category))
+        st.dataframe(by_category[["event_category", "n_samples", "macro_f1", "roc_auc"]], hide_index=True)
+    st.subheader("Representative predictions")
+    for key, label in (("top_failures", "High-confidence errors"), ("top_correct", "High-confidence correct predictions")):
+        if key in err:
+            st.write(label)
+            st.dataframe(err[key], hide_index=True)
+    overfit = err["overfitting"]
+    if overfit:
+        st.write(f"At the selected epoch {overfit['best_epoch']}, training loss was {overfit['train_loss_at_best']:.3f} and validation loss was {overfit['val_loss_at_best']:.3f}. "
+                 f"By the final epoch, those values were {overfit['final_train_loss']:.3f} and {overfit['final_val_loss']:.3f}.")
+    st.subheader("Dataset insights")
+    if {"split", "y"}.issubset(samples) and (ROOT / "data/processed/samples.parquet").is_file():
+        labels = samples["y"].map({0: "DOWN", 1: "UP"})
+        st.bar_chart(pd.crosstab(samples["split"], labels))
+    eda = ROOT / "reports/figures/eda/07_target_balance.png"
+    if eda.is_file():
+        with st.expander("Original dataset class balance"):
+            st.image(str(eda))
+    st.caption("Held-out results cover the historical period and selected markets. Distribution shifts, missing trades, and coincident releases can change the relationship between signals and outcomes.")
+
+
+def main():
+    st.set_page_config(page_title="AurumGraph | Gold Intelligence", layout="wide")
+    st.sidebar.title("AurumGraph")
+    st.sidebar.caption("Event-Driven Gold Intelligence")
+    page = st.sidebar.radio("Navigate", PAGES, label_visibility="collapsed")
+    st.title(page)
+    if page == "Overview":
+        overview()
+        return
+    if page == "Ablation Study":
+        ablations()
+        return
+    samples, events = load_samples_and_events()
+    if page == "Model Performance":
+        performance(samples)
+    elif page == "Error Analysis":
+        errors(samples)
+    else:
+        selection = choose_event(samples)
+        if selection is None:
+            return
+        sid, row = selection
+        if page == "Dynamic Financial Graph":
+            st.subheader(row["event_name"])
+            graph(sid)
         else:
-            # Put events with rich metadata (from selected_test_events.csv) first
-            test_events["_has_name"] = test_events["event_name"].astype(str).str.len() > 0
-            test_events = test_events.sort_values(["_has_name", "sample_id"], ascending=[False, True])
-
-        col_f1, col_f2 = st.columns([1, 2])
-        cat_vals = [c for c in test_events["event_category"].dropna().unique().tolist() if str(c).strip()]
-        categories = ["All Categories"] + sorted(cat_vals)
-        sel_cat = col_f1.selectbox("Filter by Event Category", categories)
-        if sel_cat != "All Categories":
-            filtered = test_events[test_events["event_category"] == sel_cat]
-        else:
-            filtered = test_events
-
-        options = filtered["sample_id"].tolist()
-        label_map = {
-            row["sample_id"]: (
-                f"{row['tau']} | [{row['event_category']}] {row['event_name']} ({row['sample_id']})"
-                if str(row.get("event_name", "")).strip()
-                else f"Test Event {row['sample_id']}"
-            )
-            for _, row in filtered.iterrows()
-        }
-        sel_sample = col_f2.selectbox("Select Historical Test Event", options, format_func=lambda s: label_map.get(s, s))
-
-        if sel_sample:
-            s_row = filtered[filtered["sample_id"] == sel_sample].iloc[0]
-            tensors = load_sample_tensors_by_id(sel_sample)
-            p_up, adj_seq = infer_sample_with_graph(sel_sample)
-            p_down = 1.0 - p_up
-            pred_dir = "UP" if p_up >= 0.5 else "DOWN"
-            actual_dir = "UP" if int(s_row["y"]) == 1 else "DOWN"
-            is_correct = pred_dir == actual_dir
-
-            # Event metadata + FinBERT sentiment from X_event[cutoff] (dims 32:35 = pos, neu, neg)
-            ev_vec = tensors["X_event"][-1]
-            sent_pos, sent_neu, sent_neg = float(ev_vec[32]), float(ev_vec[33]), float(ev_vec[34])
-            surprise_val = float(ev_vec[42])
-            surprise_avail = bool(ev_vec[43] > 0.5)
-
-            # Event Description & Sentiment Card
-            ev_detail = ""
-            if not events.empty and "event_id" in events.columns and s_row.get("event_id"):
-                m_ev = events[events["event_id"] == s_row["event_id"]]
-                if not m_ev.empty:
-                    for cand in ("headline", "title", "description", "event_name"):
-                        if cand in m_ev.columns and pd.notna(m_ev[cand].iloc[0]):
-                            ev_detail = str(m_ev[cand].iloc[0])
-                            break
-
-            ev_title = str(s_row.get("event_name", "")).strip() or f"Test Event {sel_sample}"
-            ev_cat = str(s_row.get("event_category", "")).strip() or "macro_event"
-            st.markdown(
-                f"### {ev_title} "
-                f"<span class='badge-neutral'>{ev_cat}</span>",
-                unsafe_allow_html=True,
-            )
-            if ev_detail and ev_detail != ev_title:
-                st.caption(ev_detail)
-
-            cutoff_str = str(s_row["cutoff"])[:16] + " UTC" if "cutoff" in s_row and pd.notna(s_row["cutoff"]) else f"Tau: {str(s_row.get('tau', 'N/A'))[:16]}"
-            ret_str = f"Gold 60m log-ret: {s_row['r']:+.4%}" if "r" in s_row and pd.notna(s_row["r"]) else "Gold 60m direction"
-            close_str = (
-                f"Gold close c→h: {s_row['gold_close_c']:.2f} → {s_row['gold_close_h']:.2f}"
-                if "gold_close_c" in s_row and pd.notna(s_row["gold_close_c"])
-                else f"Sample: {sel_sample}"
-            )
-
-            k1, k2, k3, k4, k5 = st.columns(5)
-            k1.markdown(_metric_card("Predicted P(UP)", f"{p_up:.1%}", f"P(DOWN): {p_down:.1%}"), unsafe_allow_html=True)
-            pred_badge = "<span class='badge-up'>▲ UP</span>" if pred_dir == "UP" else "<span class='badge-down'>▼ DOWN</span>"
-            act_badge = "<span class='badge-up'>▲ UP</span>" if actual_dir == "UP" else "<span class='badge-down'>▼ DOWN</span>"
-            k2.markdown(_metric_card("Model Prediction", pred_badge, cutoff_str), unsafe_allow_html=True)
-            k3.markdown(_metric_card("Actual Outcome", act_badge, ret_str), unsafe_allow_html=True)
-            res_txt = "✅ Correct" if is_correct else "❌ Incorrect"
-            k4.markdown(_metric_card("Evaluation", res_txt, close_str), unsafe_allow_html=True)
-            surp_txt = f"{surprise_val:+.2f}σ" if surprise_avail else "N/A"
-            k5.markdown(_metric_card("FinBERT Sentiment", f"+{sent_pos:.2f} / -{sent_neg:.2f}", f"Neutral: {sent_neu:.2f} | Surprise: {surp_txt}"), unsafe_allow_html=True)
-
-            st.markdown("#### 1. Cross-Asset Price Movements (Pre-Event → Early Reaction Window)")
-            if tensors.get("has_market_tensors", False):
-                st.pyplot(fig_asset_movements(tensors["raw_close"]), use_container_width=True)
+            tensors = load_sample_tensors_by_id(sid)
+            if page == "Interactive Forecasting":
+                forecasting(sid, row, tensors, events)
             else:
-                st.info("Raw price trajectories require `data/processed/tensors.npz` (not present in this lightweight checkout).")
-
-            st.markdown("#### 2. Market Reaction Signature (5 Assets × 7 Features at Cutoff)")
-            st.pyplot(fig_reaction_signature_heatmap(tensors["X_reaction"], tensors["reaction_mask"]), use_container_width=True)
-
-            st.markdown("#### 3. Dynamic Graph Before (t = τ) vs After Reaction Conditioning (t = c)")
-            if adj_seq is not None:
-                st.pyplot(fig_dynamic_graph_comparison(adj_seq), use_container_width=True)
-            else:
-                st.info("Pre-exported graph weights are available for the selected events (top of dropdown); full-dataset inference requires `tensors.npz`.")
-
-    # ------------------------------------------------------------------
-    # TAB 2: MODEL COMPARISON & SIGNIFICANCE
-    # ------------------------------------------------------------------
-    with tab2:
-        eval_scope = st.radio(
-            "Evaluation Subset",
-            ["All Test Samples (Events + Matched Non-Events)", "Event-Only Test Samples"],
-            horizontal=True,
-        )
-        event_only = eval_scope.startswith("Event-Only")
-        comp_df, _, sig_df = load_comparative_tables(event_only=event_only)
-
-        if comp_df.empty:
-            st.warning("No model test predictions found.")
-        else:
-            st.markdown("#### Comparative Performance Table")
-            disp = comp_df.copy()
-            disp["Macro F1 (95% CI)"] = disp.apply(
-                lambda r: f"{r['macro_f1']:.4f} [{r['macro_f1_ci_low']:.3f}, {r['macro_f1_ci_high']:.3f}]", axis=1
-            )
-            disp["ROC-AUC (95% CI)"] = disp.apply(
-                lambda r: f"{r['roc_auc']:.4f} [{r['roc_auc_ci_low']:.3f}, {r['roc_auc_ci_high']:.3f}]", axis=1
-            )
-            show_cols = [
-                "display_name", "n_samples", "accuracy", "precision", "recall",
-                "Macro F1 (95% CI)", "ROC-AUC (95% CI)", "brier_score", "n_parameters",
-            ]
-            st.dataframe(disp[show_cols], use_container_width=True, hide_index=True)
-
-            st.pyplot(fig_model_comparison_bar(comp_df), use_container_width=True)
-
-            c_roc, c_cal = st.columns(2)
-            with c_roc:
-                st.pyplot(fig_roc_overlay(model_dirs, samples), use_container_width=True)
-            with c_cal:
-                st.pyplot(fig_calibration_overlay(model_dirs, samples), use_container_width=True)
-
-            if not sig_df.empty:
-                st.markdown("#### Paired Bootstrap & McNemar Significance Tests (vs RC-DGNN)")
-                st.dataframe(sig_df, use_container_width=True, hide_index=True)
-
-    # ------------------------------------------------------------------
-    # TAB 3: ABLATION & TRAINING DYNAMICS
-    # ------------------------------------------------------------------
-    with tab3:
-        _, abl_df, _ = load_comparative_tables(event_only=False)
-        if not abl_df.empty:
-            st.markdown("#### RC-DGNN Ablation Study (Test Split)")
-            st.dataframe(
-                abl_df[["display_name", "accuracy", "precision", "recall", "macro_f1", "roc_auc", "brier_score"]],
-                use_container_width=True,
-                hide_index=True,
-            )
-            st.pyplot(fig_ablation_bar(abl_df), use_container_width=True)
-        else:
-            st.info("No ablation artifacts found under `artifacts/rc_dgnn/ablations/`.")
-
-        st.markdown("#### Training & Validation Loss Curves (Overfitting Diagnostics)")
-        st.pyplot(fig_loss_curves(model_dirs), use_container_width=True)
-
-    # ------------------------------------------------------------------
-    # TAB 4: ERROR ANALYSIS & REGIMES
-    # ------------------------------------------------------------------
-    with tab4:
-        sel_err_model = st.selectbox(
-            "Select Model for Error Analysis",
-            list(model_dirs.keys()),
-            index=list(model_dirs.keys()).index("rc_dgnn") if "rc_dgnn" in model_dirs else 0,
-            format_func=get_display_name,
-        )
-        err = load_error_analysis(sel_err_model)
-        if not err:
-            st.warning("Error analysis unavailable for the selected model.")
-        else:
-            cnt = err["counts"]
-            e1, e2, e3, e4 = st.columns(4)
-            e1.markdown(_metric_card("True Positives (UP)", str(cnt["TP"])), unsafe_allow_html=True)
-            e2.markdown(_metric_card("True Negatives (DOWN)", str(cnt["TN"])), unsafe_allow_html=True)
-            e3.markdown(_metric_card("False Positives", str(cnt["FP"])), unsafe_allow_html=True)
-            e4.markdown(_metric_card("False Negatives", str(cnt["FN"])), unsafe_allow_html=True)
-
-            st.markdown("#### Event vs Non-Event & Volatility Regimes")
-            regime_rows = []
-            for label, d in err.get("event_vs_nonevent", {}).items():
-                regime_rows.append({"Regime": f"Sample: {label}", **d})
-            for label, d in err.get("by_volatility", {}).items():
-                regime_rows.append({"Regime": f"Volatility: {label}", **d})
-            for label, d in err.get("by_move_size", {}).items():
-                regime_rows.append({"Regime": f"Move Size: {label}", **d})
-            if regime_rows:
-                rdf = pd.DataFrame(regime_rows)[
-                    ["Regime", "n_samples", "accuracy", "precision", "recall", "macro_f1", "roc_auc", "brier_score"]
-                ]
-                st.dataframe(rdf, use_container_width=True, hide_index=True)
-
-            cat_df = err.get("by_event_category", pd.DataFrame())
-            if isinstance(cat_df, pd.DataFrame) and not cat_df.empty:
-                st.pyplot(fig_category_performance(cat_df), use_container_width=True)
-
-            failures = err.get("top_failures", pd.DataFrame())
-            if isinstance(failures, pd.DataFrame) and not failures.empty:
-                st.markdown("#### Highest-Confidence Failure Cases")
-                st.dataframe(failures, use_container_width=True, hide_index=True)
+                st.subheader(row["event_name"])
+                reaction(tensors)
 
 
 if __name__ == "__main__":

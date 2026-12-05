@@ -53,11 +53,12 @@ def fig_asset_movements(raw_close: np.ndarray) -> plt.Figure:
     x_mins = np.arange(-115, 65, 5)  # 36 bars: tau-115 to tau+60
     ax.axvspan(0, 60, color=GOLD_HEX, alpha=0.10, label="Early Reaction Window [τ, c]")
     ax.axvline(0, color=GOLD_HEX, linestyle="--", linewidth=1.2, alpha=0.8)
+    ax.axvline(60, color=TEXT_LIGHT, linestyle=":", linewidth=1.2, label="Prediction cutoff")
     ax.axhline(0, color=MUTED_LIGHT, linestyle=":", linewidth=1.0)
 
     for idx, asset in enumerate(ASSETS):
         series = raw_close[:, idx].astype(np.float64)
-        base = series[23] if np.isfinite(series[23]) and series[23] > 0 else np.nanmean(series[:24])
+        base = series[23] if np.isfinite(series[23]) and series[23] > 0 else next((value for value in reversed(series[:24]) if np.isfinite(value) and value > 0), np.nan)
         if not np.isfinite(base) or base <= 0:
             continue
         pct = (series / base - 1.0) * 100.0
@@ -109,13 +110,11 @@ def fig_reaction_signature_heatmap(X_reaction: np.ndarray, reaction_mask: np.nda
     return fig
 
 
-def _draw_network(ax, adj: np.ndarray, title: str, cmap_name: str = "YlOrBr") -> None:
+def _draw_network(ax, adj: np.ndarray, title: str) -> None:
     angles = np.linspace(np.pi / 2, np.pi / 2 - 2 * np.pi, len(ASSETS), endpoint=False)
     pos = np.stack([np.cos(angles), np.sin(angles)], axis=1)
 
-    off_diag = adj.copy()
-    np.fill_diagonal(off_diag, 0.0)
-    max_w = max(float(off_diag.max()), 1e-4)
+    max_w = 0.5  # Shared maximum for cross-asset weights across comparisons.
 
     for i in range(len(ASSETS)):
         for j in range(len(ASSETS)):
@@ -140,8 +139,8 @@ def _draw_network(ax, adj: np.ndarray, title: str, cmap_name: str = "YlOrBr") ->
 
     for idx, asset in enumerate(ASSETS):
         self_w = float(adj[idx, idx])
-        ax.scatter(pos[idx, 0], pos[idx, 1], s=780, color=ASSET_COLORS[asset], edgecolors="#FFFFFF", linewidths=1.5, zorder=5)
-        ax.text(pos[idx, 0], pos[idx, 1] + 0.03, asset, ha="center", va="center", color="#0B0E14", fontweight="bold", fontsize=9, zorder=6)
+        ax.scatter(pos[idx, 0], pos[idx, 1], s=1150, color=ASSET_COLORS[asset], edgecolors="#FFFFFF", linewidths=1.5, zorder=5)
+        ax.text(pos[idx, 0], pos[idx, 1] + 0.03, asset, ha="center", va="center", color="#0B0E14", fontweight="bold", fontsize=8, zorder=6)
         ax.text(pos[idx, 0], pos[idx, 1] - 0.24, f"self:{self_w:.2f}", ha="center", va="center", color=MUTED_LIGHT, fontsize=7.5)
 
     ax.set_xlim(-1.45, 1.45)
@@ -214,12 +213,14 @@ def fig_model_comparison_bar(comp_df: pd.DataFrame) -> plt.Figure:
     return fig
 
 
-def fig_roc_overlay(model_dirs: dict[str, Path], samples_meta: pd.DataFrame) -> plt.Figure:
+def fig_roc_overlay(model_dirs: dict[str, Path], samples_meta: pd.DataFrame, event_only: bool = False) -> plt.Figure:
     fig, ax = plt.subplots(figsize=(6.8, 5.2))
     _apply_dark_theme(fig, ax)
 
     for name, mdir in model_dirs.items():
         df = load_predictions_with_meta(mdir / "test_predictions.csv", samples_meta)
+        if event_only:
+            df = df.loc[df["is_event"]]
         roc = compute_roc_data(df["y_true"].to_numpy(), df["y_prob"].to_numpy())
         lw = 2.6 if name == "rc_dgnn" else 1.4
         color = GOLD_HEX if name == "rc_dgnn" else None
@@ -241,7 +242,7 @@ def fig_roc_overlay(model_dirs: dict[str, Path], samples_meta: pd.DataFrame) -> 
     return fig
 
 
-def fig_calibration_overlay(model_dirs: dict[str, Path], samples_meta: pd.DataFrame) -> plt.Figure:
+def fig_calibration_overlay(model_dirs: dict[str, Path], samples_meta: pd.DataFrame, event_only: bool = False) -> plt.Figure:
     fig, ax = plt.subplots(figsize=(6.8, 5.2))
     _apply_dark_theme(fig, ax)
     ax.plot([0, 1], [0, 1], color=MUTED_LIGHT, linestyle="--", label="Perfect Calibration")
@@ -250,6 +251,8 @@ def fig_calibration_overlay(model_dirs: dict[str, Path], samples_meta: pd.DataFr
         if name == "majority_class":
             continue
         df = load_predictions_with_meta(mdir / "test_predictions.csv", samples_meta)
+        if event_only:
+            df = df.loc[df["is_event"]]
         cal = compute_calibration_data(df["y_true"].to_numpy(), df["y_prob"].to_numpy(), n_bins=8)
         lw = 2.5 if name == "rc_dgnn" else 1.4
         color = GOLD_HEX if name == "rc_dgnn" else None
@@ -306,7 +309,7 @@ def fig_ablation_bar(abl_df: pd.DataFrame) -> plt.Figure:
     )
     sns.barplot(data=melted, x="display_name", y="Score", hue="Metric", ax=ax, palette=[GOLD_HEX, "#38BDF8", "#34D399"])
     ax.axhline(0.5, color=MUTED_LIGHT, linestyle="--", linewidth=1.0)
-    ax.set_ylim(0.35, 0.65)
+    ax.set_ylim(0.0, 1.0)
     ax.set_xlabel("")
     ax.set_title("Ablation Study — Contribution of Each Architectural Component", fontweight="bold")
     plt.setp(ax.get_xticklabels(), rotation=15, ha="right", color=TEXT_LIGHT)
@@ -340,4 +343,35 @@ def fig_category_performance(cat_df: pd.DataFrame) -> plt.Figure:
     for txt in leg.get_texts():
         txt.set_color(TEXT_LIGHT)
     fig.tight_layout()
+    return fig
+
+
+def fig_graph_snapshot(adjacency: np.ndarray, title: str) -> plt.Figure:
+    fig, (network, heatmap) = plt.subplots(1, 2, figsize=(9.5, 4.0), layout="constrained")
+    _apply_dark_theme(fig, (network, heatmap))
+    _draw_network(network, adjacency, title)
+    sns.heatmap(adjacency, ax=heatmap, annot=True, fmt=".3f", vmin=0, vmax=1,
+                cmap="cividis", xticklabels=ASSETS, yticklabels=ASSETS, cbar=False)
+    heatmap.set(xlabel="Sender", ylabel="Receiver", title="Adjacency weights")
+    return fig
+
+
+def fig_score_bar(comparison: pd.DataFrame, metric: str) -> plt.Figure:
+    fig, ax = plt.subplots(figsize=(9, 4), layout="constrained")
+    _apply_dark_theme(fig, ax)
+    colors = [GOLD_HEX if name == "rc_dgnn" else "#649CC3" for name in comparison["model_name"]]
+    rows = ax.barh(comparison["display_name"], comparison[metric], color=colors)
+    ax.bar_label(rows, fmt="%.3f", padding=4, color=TEXT_LIGHT)
+    ax.set(xlim=(0, 1.07), xlabel={"macro_f1": "Macro F1", "roc_auc": "ROC-AUC",
+           "accuracy": "Accuracy", "brier_score": "Brier score (lower is better)"}[metric])
+    ax.invert_yaxis()
+    return fig
+
+
+def fig_confusion(matrix) -> plt.Figure:
+    fig, ax = plt.subplots(figsize=(5, 3.6), layout="constrained")
+    _apply_dark_theme(fig, ax)
+    sns.heatmap(np.asarray(matrix), annot=True, fmt="d", ax=ax, cmap="cividis",
+                xticklabels=["DOWN", "UP"], yticklabels=["DOWN", "UP"], cbar=False)
+    ax.set(xlabel="Predicted", ylabel="Observed", title="Confusion matrix (threshold 0.5)")
     return fig
