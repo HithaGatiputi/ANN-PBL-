@@ -122,3 +122,40 @@ def test_baseline_models_forward_and_shapes():
         logits = model(batch)
         assert logits.shape == (4,)
         assert torch.isfinite(logits).all()
+
+
+def test_rc_dgnn_legacy_checkpoint_and_regularized_preset():
+    from src.models import RCDGNN, RCDGNNConfig
+    from src.training.train_rc_dgnn import SmoothBCEWithLogitsLoss
+
+    batch = _dummy_batch(4)
+
+    # 1. Existing saved checkpoint must still load with zero key mismatches
+    ckpt_path = ROOT / "artifacts" / "rc_dgnn" / "best_model.pt"
+    if ckpt_path.exists():
+        ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=True)
+        legacy_model = RCDGNN(RCDGNNConfig(**ckpt["model_config"]))
+        legacy_model.load_state_dict(ckpt["model_state_dict"])
+        legacy_model.eval()
+        logits, adj = legacy_model(batch, return_graph=True)
+        assert logits.shape == (4,)
+        assert adj.shape == (4, 36, 5, 5)
+
+    # 2. Regularized preset forward, backward, SmoothBCE, and MC-Dropout
+    reg_model = RCDGNN(RCDGNNConfig.regularized())
+    reg_model.train()
+    logits, adj = reg_model(batch, return_graph=True)
+    assert logits.shape == (4,)
+    assert adj.shape == (4, 36, 5, 5)
+
+    loss = SmoothBCEWithLogitsLoss(smoothing=0.05)(logits, batch["y"])
+    assert torch.isfinite(loss)
+    loss.backward()
+    assert any(
+        p.grad is not None and torch.isfinite(p.grad).all()
+        for p in reg_model.edge_generator.parameters()
+    )
+
+    mc_probs = reg_model.predict_mc_dropout(batch, n_samples=4)
+    assert mc_probs.shape == (4,)
+    assert torch.all((mc_probs > 0.0) & (mc_probs < 1.0))

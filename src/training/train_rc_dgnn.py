@@ -19,7 +19,7 @@ from sklearn.metrics import (
     recall_score,
     roc_auc_score,
 )
-from torch import nn
+from torch import Tensor, nn
 
 from src.data.dataset import ROOT, make_loaders
 from src.models import RCDGNN, RCDGNNConfig
@@ -35,18 +35,39 @@ VARIANTS = {
     "without_event_embeddings": {"use_event_embeddings": False},
     "reaction_node_features_only": {"condition_edges_on_reaction": False},
 }
-MODEL_INPUTS = ("X_market", "X_event", "event_mask", "X_macro", "X_reaction", "reaction_mask")
+MODEL_INPUTS = ("X_market", "bar_observed", "X_event", "event_mask", "X_macro", "X_reaction", "reaction_mask")
 THRESHOLD = 0.5
 
 
 @dataclass(frozen=True)
 class TrainingConfig:
-    learning_rate: float = 0.001
+    learning_rate: float = 0.0003
+    weight_decay: float = 0.05
+    label_smoothing: float = 0.05
     batch_size: int = 64
-    max_epochs: int = 30
-    patience: int = 5
+    max_epochs: int = 40
+    patience: int = 8
     seed: int = 42
     gradient_clip: float = 1.0
+    use_cosine_lr: bool = True
+    mc_dropout_samples: int = 20
+    preset: str = "regularized"
+
+
+class SmoothBCEWithLogitsLoss(nn.Module):
+    """Binary cross-entropy with logits and optional label smoothing."""
+
+    def __init__(self, smoothing: float = 0.0) -> None:
+        super().__init__()
+        if not 0.0 <= smoothing < 0.5:
+            raise ValueError("label smoothing must be in [0, 0.5)")
+        self.smoothing = smoothing
+        self.bce = nn.BCEWithLogitsLoss()
+
+    def forward(self, logits: Tensor, targets: Tensor) -> Tensor:
+        if self.smoothing > 0.0:
+            targets = targets * (1.0 - self.smoothing) + 0.5 * self.smoothing
+        return self.bce(logits, targets)
 
 
 def write_json(path: Path, value: dict) -> None:
@@ -60,7 +81,7 @@ def write_csv(path: Path, rows: list[dict]) -> None:
         writer.writerows(rows)
 
 
-def run_epoch(model, loader, criterion, device, optimizer=None, clip=1.0, graph_ids=()):
+def run_epoch(model, loader, criterion, device, optimizer=None, clip=1.0, graph_ids=(), mc_samples: int = 0):
     """Traverse one split and collect probabilities, IDs and requested graphs."""
     training = optimizer is not None
     model.train(training)
@@ -88,11 +109,16 @@ def run_epoch(model, loader, criterion, device, optimizer=None, clip=1.0, graph_
                 loss.backward()
                 nn.utils.clip_grad_norm_(model.parameters(), clip, error_if_nonfinite=True)
                 optimizer.step()
+                probs = logits.detach().sigmoid().cpu().numpy()
+            elif mc_samples > 1 and hasattr(model, "predict_mc_dropout"):
+                probs = model.predict_mc_dropout(inputs, n_samples=mc_samples).cpu().numpy()
+            else:
+                probs = logits.detach().sigmoid().cpu().numpy()
 
             total_loss += loss.item() * targets.numel()
             ids.extend(batch_ids)
             labels.append(batch["y"].numpy().astype(np.int64))
-            probabilities.append(logits.detach().sigmoid().cpu().numpy())
+            probabilities.append(probs)
 
     return total_loss / len(ids), np.concatenate(labels), np.concatenate(probabilities), ids, graphs
 
@@ -139,7 +165,9 @@ def select_graph_events(test_loader):
     return [candidates[i] for i in indices]
 
 
-def train_variant(name, loaders, cfg: TrainingConfig, device: torch.device) -> None:
+def train_variant(
+    name, loaders, cfg: TrainingConfig, device: torch.device, base_model_config: RCDGNNConfig | None = None
+) -> None:
     train, val, test = loaders
     path = ARTIFACTS if name == FULL else ARTIFACTS / "ablations" / name
     path.mkdir(parents=True, exist_ok=True)
@@ -148,18 +176,25 @@ def train_variant(name, loaders, cfg: TrainingConfig, device: torch.device) -> N
     torch.manual_seed(cfg.seed)
     train.generator.manual_seed(cfg.seed)
 
-    model_config = replace(RCDGNNConfig(), **VARIANTS[name])
+    if base_model_config is None:
+        base_model_config = RCDGNNConfig.regularized() if cfg.preset == "regularized" else RCDGNNConfig()
+    model_config = replace(base_model_config, **VARIANTS[name])
     model = RCDGNN(model_config).to(device)
-    criterion = nn.BCEWithLogitsLoss()
-    optimizer = torch.optim.AdamW(model.parameters(), lr=cfg.learning_rate)
-    print(f"Training {name} on {device}", flush=True)
+    criterion = SmoothBCEWithLogitsLoss(smoothing=cfg.label_smoothing)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=cfg.learning_rate, weight_decay=cfg.weight_decay)
+    scheduler = (
+        torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=cfg.max_epochs, eta_min=cfg.learning_rate * 0.1)
+        if cfg.use_cosine_lr
+        else None
+    )
+    print(f"Training {name} ({cfg.preset}) on {device}", flush=True)
     write_json(path / "config.json", {
         "model_name": name,
         "model": asdict(model_config),
         "training": asdict(cfg),
         "optimizer": "AdamW",
         "weight_decay": optimizer.param_groups[0]["weight_decay"],
-        "loss": "BCEWithLogitsLoss",
+        "loss": f"SmoothBCEWithLogitsLoss(smoothing={cfg.label_smoothing})",
         "selection_metric": "validation_macro_f1",
         "threshold": THRESHOLD,
         "device": str(device),
@@ -181,6 +216,8 @@ def train_variant(name, loaders, cfg: TrainingConfig, device: torch.device) -> N
             "train_macro_f1": macro_f1(tr_y, tr_p), "val_macro_f1": val_f1,
             "learning_rate": optimizer.param_groups[0]["lr"],
         })
+        if scheduler is not None:
+            scheduler.step()
         print(f"  {epoch:02d} train loss {tr_loss:.4f}, val loss {val_loss:.4f}, "
               f"val macro F1 {val_f1:.4f}", flush=True)
         if val_f1 > best_f1:
@@ -215,7 +252,7 @@ def train_variant(name, loaders, cfg: TrainingConfig, device: torch.device) -> N
     graph_events = select_graph_events(test) if name == FULL else []
     graph_ids = {row["sample_id"] for row in graph_events}
     loss, labels, probabilities, ids, graphs = run_epoch(
-        model, test, criterion, device, graph_ids=graph_ids
+        model, test, criterion, device, graph_ids=graph_ids, mc_samples=cfg.mc_dropout_samples
     )
     if ids != test.dataset.sample_id or len(ids) != len(set(ids)):
         raise ValueError("Test predictions do not match the published sample IDs")
@@ -258,6 +295,7 @@ def consolidate() -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--variant", choices=("all", *VARIANTS), default="all")
+    parser.add_argument("--preset", choices=("regularized", "legacy"), default="regularized")
     args = parser.parse_args()
 
     os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
@@ -267,7 +305,20 @@ def main() -> None:
     torch.use_deterministic_algorithms(True)
     torch.backends.cudnn.benchmark = False
 
-    cfg = TrainingConfig()
+    if args.preset == "legacy":
+        cfg = TrainingConfig(
+            learning_rate=0.001,
+            weight_decay=0.01,
+            label_smoothing=0.0,
+            max_epochs=30,
+            patience=5,
+            use_cosine_lr=False,
+            mc_dropout_samples=0,
+            preset="legacy",
+        )
+    else:
+        cfg = TrainingConfig()
+
     loaders = make_loaders(batch_size=cfg.batch_size, seed=cfg.seed)
     if not loaders[0].dataset.arr["reaction_mask"].any():
         raise RuntimeError("Generate reaction_features.npz before training RC-DGNN")
