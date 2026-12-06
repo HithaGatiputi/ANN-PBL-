@@ -1,7 +1,26 @@
 [theme]
 base = "dark"
-primaryColor = "#E5B861"
-backgroundColor = "#0C1220"
-secondaryBackgroundColor = "#172337"
-textColor = "#E8EEF8"
-font = "sans serif"
+primaryColor = "#D9B66B"
+backgroundColor = "#101010"
+secondaryBackgroundColor = "#20201E"
+textColor = "#F5F0E5"
+borderColor = "#3B3528"
+linkColor = "#D9B66B"
+redColor = "#B97171"
+greenColor = "#83BD9B"
+font = "Arial, sans-serif"
+headingFont = "Georgia, serif"
+headingFontSizes = ["2.65rem", "1.85rem", "1.4rem"]
+headingFontWeights = [500, 500, 500]
+baseRadius = "0.4rem"
+showWidgetBorder = true
+dataframeBorderColor = "#3B3528"
+dataframeHeaderBackgroundColor = "#20201E"
+dataframeHeaderTextColor = "#F5F0E5"
+chartCategoricalColors = ["#D9B66B", "#83BD9B", "#B6A2C7", "#78B2AA", "#C58B70", "#AAA69A", "#B97171"]
+chartSequentialColors = ["#20201E", "#705A35", "#D9B66B"]
+chartDivergingColors = ["#B97171", "#20201E", "#83BD9B"]
+
+[theme.sidebar]
+backgroundColor = "#191919"
+secondaryBackgroundColor = "#20201E"

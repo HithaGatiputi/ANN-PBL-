@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import matplotlib.pyplot as plt
+from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.lines import Line2D
 from matplotlib.patches import Rectangle
 import numpy as np
@@ -19,31 +20,29 @@ from src.evaluation.metrics import (
     load_predictions_with_meta,
 )
 
-BG_DARK = "#0C1220"
-PANEL_DARK = "#172337"
-GRID_DARK = "#262D3A"
-TEXT_LIGHT = "#E6EDF3"
-MUTED_LIGHT = "#8B949E"
-GOLD_HEX = "#E5B861"
-ASSET_COLORS = {
-    "Gold": "#F59E0B",
-    "USD": "#38BDF8",
-    "Bonds": "#A78BFA",
-    "Equities": "#34D399",
-    "Oil": "#F87171",
-}
+from app.theme import (
+    BACKGROUND as BG_DARK,
+    BORDER as GRID_DARK,
+    GOLD as GOLD_HEX,
+    IVORY as TEXT_LIGHT,
+    MUTED as MUTED_LIGHT,
+    PANEL as PANEL_DARK,
+    COPPER, LAVENDER, MASKED, NEGATIVE, POSITIVE, TEAL,
+)
 
-
+ASSET_COLORS = {"Gold": GOLD_HEX, "USD": TEAL, "Bonds": LAVENDER, "Equities": POSITIVE, "Oil": COPPER}
 MODEL_COLORS = dict(zip(
     ("rc_dgnn", "market_lstm", "market_event_lstm", "static_gnn_lstm",
      "event_dynamic_gnn", "majority_class", "persistence"),
-    (GOLD_HEX, "#5DADE2", "#BAA3F8", "#68C6AE", "#F78CA0", "#A8B4C5", "#F5A56B"),
+    (GOLD_HEX, TEAL, LAVENDER, POSITIVE, NEGATIVE, MUTED_LIGHT, COPPER),
 ))
+SIGNED = LinearSegmentedColormap.from_list("gold_standard_signed", [NEGATIVE, PANEL_DARK, POSITIVE], N=257)
+INTENSITY = LinearSegmentedColormap.from_list("gold_standard_weight", [PANEL_DARK, "#705A35", GOLD_HEX])
 REACTION_UNITS = ("Minutes", "Direction", "Baseline scales", "Log ratio", "Minutes", "Window fraction", "Peak fraction")
 
 
 def _apply_dark_theme(fig: plt.Figure, axes) -> None:
-    fig.patch.set_facecolor(BG_DARK)
+    fig.patch.set_facecolor(PANEL_DARK)
     for ax in np.atleast_1d(axes).ravel():
         ax.set_facecolor(PANEL_DARK)
         ax.tick_params(colors=TEXT_LIGHT, labelsize=9)
@@ -104,7 +103,7 @@ def fig_architecture() -> plt.Figure:
     for key, (x, y, label) in boxes.items():
         accent = key in {"reaction", "edges"}
         ax.add_patch(Rectangle((x - .91, y - .34), 1.82, .68, facecolor=PANEL_DARK,
-                               edgecolor=GOLD_HEX if accent else "#506178", linewidth=1.4, zorder=2))
+                               edgecolor=GOLD_HEX if accent else GRID_DARK, linewidth=1.4, zorder=2))
         ax.text(x, y, label, color=GOLD_HEX if accent else TEXT_LIGHT,
                 ha="center", va="center", fontsize=10, weight="bold", zorder=3)
     for start, end in (("market", "nodes"), ("reaction", "nodes"), ("event", "edges"),
@@ -113,9 +112,9 @@ def fig_architecture() -> plt.Figure:
         x, y, _ = boxes[start]
         u, v, _ = boxes[end]
         ax.annotate("", (u - .93, v), (x + .93, y),
-                    arrowprops={"arrowstyle": "-|>", "color": "#A8B4C5", "lw": 1.3})
+                    arrowprops={"arrowstyle": "-|>", "color": MUTED_LIGHT, "lw": 1.3})
     ax.annotate("", (3.55, 1.61), (3.55, 2.19),
-                arrowprops={"arrowstyle": "-|>", "color": "#A8B4C5", "lw": 1.3})
+                arrowprops={"arrowstyle": "-|>", "color": MUTED_LIGHT, "lw": 1.3})
     ax.set(xlim=(0, 11.5), ylim=(.2, 3.12))
     ax.axis("off")
     return fig
@@ -125,12 +124,12 @@ def fig_timeline() -> plt.Figure:
     fig, ax = plt.subplots(figsize=(10, 1.35), layout="constrained")
     _apply_dark_theme(fig, ax)
     for start, width, label, color in (
-        (-120, 120, "Pre-event observation\n120 min", "#344D6C"),
-        (0, 60, "Market reaction\n60 min", "#8A672E"),
-        (60, 60, "Gold forecast horizon\n60 min", "#345B54"),
+        (-120, 120, "Pre-event observation\n120 min", "#34413A"),
+        (0, 60, "Market reaction\n60 min", "#644D26"),
+        (60, 60, "Gold forecast horizon\n60 min", "#37423E"),
     ):
         ax.barh(0, width, left=start, height=.48, color=color, edgecolor=BG_DARK)
-        ax.text(start + width / 2, 0, label, color="white", ha="center", va="center", fontsize=10)
+        ax.text(start + width / 2, 0, label, color=TEXT_LIGHT, ha="center", va="center", fontsize=10)
     for x, label in ((0, "Release grid"), (60, "Prediction cutoff"), (120, "Outcome")):
         ax.text(x, -.39, label, color=TEXT_LIGHT, ha="right" if x == 120 else "center", va="top", fontsize=9)
     ax.set(xlim=(-120, 120), ylim=(-.65, .3))
@@ -148,8 +147,8 @@ def fig_reaction_signature_heatmap(X_reaction: np.ndarray, reaction_mask: np.nda
         available = reaction_mask[-1, row, col]
         lo, hi = limits[col]
         level = (value - lo) / (hi - lo)
-        cmap = plt.get_cmap("coolwarm" if col in (1, 3) else "cividis")
-        color = cmap(level) if available else "#283345"
+        cmap = SIGNED if col in (1, 3) else INTENSITY
+        color = cmap(level) if available else MASKED
         ax.add_patch(Rectangle((col, row), 1, 1, facecolor=color, edgecolor=BG_DARK))
         if not available:
             label = "N/A"
@@ -191,7 +190,7 @@ def _draw_network(ax, adj: np.ndarray, title: str, selected=None) -> None:
                 xytext=pos[j],
                 arrowprops=dict(
                     arrowstyle="-|>",
-                    color=GOLD_HEX if focus else "#83A9CB",
+                    color=GOLD_HEX if focus else TEAL,
                     alpha=1 if focus else 0.28 + 0.55 * norm_w,
                     lw=1 + 6 * w,
                     shrinkA=20, shrinkB=20, mutation_scale=13,
@@ -201,8 +200,8 @@ def _draw_network(ax, adj: np.ndarray, title: str, selected=None) -> None:
 
     for idx, asset in enumerate(ASSETS):
         self_w = float(adj[idx, idx])
-        ax.scatter(pos[idx, 0], pos[idx, 1], s=1150, color=ASSET_COLORS[asset], edgecolors="#FFFFFF", linewidths=1.5, zorder=5)
-        ax.text(pos[idx, 0], pos[idx, 1] + 0.03, asset, ha="center", va="center", color="#0B0E14", fontweight="bold", fontsize=8, zorder=6)
+        ax.scatter(pos[idx, 0], pos[idx, 1], s=1150, color=ASSET_COLORS[asset], edgecolors=TEXT_LIGHT, linewidths=1.5, zorder=5)
+        ax.text(pos[idx, 0], pos[idx, 1] + 0.03, asset, ha="center", va="center", color=BG_DARK, fontweight="bold", fontsize=8, zorder=6)
         ax.text(pos[idx, 0], pos[idx, 1] - 0.24, f"self:{self_w:.2f}", ha="center", va="center", color=MUTED_LIGHT, fontsize=7.5)
 
     if selected is not None and selected[0] == selected[1]:
@@ -227,8 +226,8 @@ def fig_dynamic_graph_comparison(adj_seq: np.ndarray, selected, pre_label: str, 
     _draw_network(axes[0], pre, pre_label, selected)
     _draw_network(axes[1], post, post_label, selected)
     fig.legend(
-        handles=[Line2D([], [], color="#83A9CB", lw=1.6, label="Weight 0.10"),
-                 Line2D([], [], color="#83A9CB", lw=2.8, label="Weight 0.30"),
+        handles=[Line2D([], [], color=TEAL, lw=1.6, label="Weight 0.10"),
+                 Line2D([], [], color=TEAL, lw=2.8, label="Weight 0.30"),
                  Line2D([], [], color=GOLD_HEX, lw=2.3, label="Selected pair")],
         loc="lower center", ncol=3, frameon=False, labelcolor=TEXT_LIGHT,
     )
@@ -237,7 +236,7 @@ def fig_dynamic_graph_comparison(adj_seq: np.ndarray, selected, pre_label: str, 
         delta,
         annot=True,
         fmt="+.3f",
-        cmap="RdBu_r",
+        cmap=SIGNED,
         center=0.0,
         xticklabels=ASSETS,
         yticklabels=ASSETS,
@@ -268,7 +267,7 @@ def fig_model_comparison_bar(comp_df: pd.DataFrame) -> plt.Figure:
         vals = comp_df[metric].to_numpy()
         lo = np.clip(vals - comp_df[f"{metric}_ci_low"].to_numpy(), 0, None)
         hi = np.clip(comp_df[f"{metric}_ci_high"].to_numpy() - vals, 0, None)
-        colors = [GOLD_HEX if m == "rc_dgnn" else "#38BDF8" for m in comp_df["model_name"]]
+        colors = [MODEL_COLORS.get(name, MUTED_LIGHT) for name in comp_df["model_name"]]
         y_pos = np.arange(len(comp_df))
         ax.barh(y_pos, vals, xerr=[lo, hi], color=colors, alpha=0.9, capsize=4, ecolor=TEXT_LIGHT)
         ax.axvline(0.5, color=MUTED_LIGHT, linestyle="--", linewidth=1.0)
@@ -375,7 +374,7 @@ def fig_ablation_bar(abl_df: pd.DataFrame) -> plt.Figure:
     labels = abl_df["display_name"]
     y = np.arange(len(labels))
     ax.scatter(abl_df["macro_f1"], y, color=GOLD_HEX, label="Test macro F1")
-    ax.scatter(abl_df["roc_auc"], y, color="#5DADE2", marker="D", label="Test ROC-AUC")
+    ax.scatter(abl_df["roc_auc"], y, color=TEAL, marker="D", label="Test ROC-AUC")
     ax.set(yticks=y, yticklabels=labels, xlim=(0, 1), xlabel="Score")
     ax.invert_yaxis()
     ax.legend(loc="center right", frameon=False, labelcolor=TEXT_LIGHT)
@@ -396,7 +395,7 @@ def fig_category_performance(cat_df: pd.DataFrame) -> plt.Figure:
         var_name="Metric",
         value_name="Score",
     )
-    sns.barplot(data=melted, x="event_category", y="Score", hue="Metric", ax=ax, palette=[GOLD_HEX, "#38BDF8", "#A78BFA"])
+    sns.barplot(data=melted, x="event_category", y="Score", hue="Metric", ax=ax, palette=[GOLD_HEX, TEAL, LAVENDER])
     ax.axhline(0.5, color=MUTED_LIGHT, linestyle="--", linewidth=1.0)
     ax.set_ylim(0.0, 1.0)
     ax.set_xlabel("")
@@ -414,7 +413,7 @@ def fig_graph_snapshot(adjacency: np.ndarray, title: str, selected) -> plt.Figur
     _apply_dark_theme(fig, (network, heatmap))
     _draw_network(network, adjacency, title, selected)
     sns.heatmap(adjacency, ax=heatmap, annot=True, fmt=".3f", vmin=0, vmax=1,
-                cmap="cividis", xticklabels=ASSETS, yticklabels=ASSETS, cbar=False)
+                cmap=INTENSITY, xticklabels=ASSETS, yticklabels=ASSETS, cbar=False)
     heatmap.set(xlabel="Sender", ylabel="Receiver", title="Adjacency weights")
     return fig
 
@@ -434,7 +433,7 @@ def fig_score_bar(comparison: pd.DataFrame, metric: str) -> plt.Figure:
 def fig_confusion(matrix) -> plt.Figure:
     fig, ax = plt.subplots(figsize=(5, 3.6), layout="constrained")
     _apply_dark_theme(fig, ax)
-    sns.heatmap(np.asarray(matrix), annot=True, fmt="d", ax=ax, cmap="cividis",
+    sns.heatmap(np.asarray(matrix), annot=True, fmt="d", ax=ax, cmap=INTENSITY,
                 xticklabels=["DOWN", "UP"], yticklabels=["DOWN", "UP"], cbar=False)
     ax.set(xlabel="Predicted", ylabel="Observed", title="Confusion matrix (threshold 0.5)")
     return fig

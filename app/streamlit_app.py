@@ -16,6 +16,7 @@ import pandas as pd
 import streamlit as st
 
 from app import charts
+from app.theme import DASHBOARD_CSS, TEAL
 from app.data_loader import (
     ASSETS, REACTION_FEATURE_NAMES, get_available_models, get_display_name,
     has_full_tensors, infer_sample_with_graph, load_comparative_tables,
@@ -108,18 +109,20 @@ def forecasting(sid, row, tensors, events):
     st.caption(f"{readable(row['event_category'])} | Released {time_label(event.get('timestamp_utc', row['tau']))}")
     left, right = st.columns([1.12, 1])
     p_up = None
-    with left.container(border=True):
+    with left.container(border=True, key="forecast-card"):
         st.markdown("**RC-DGNN gold direction forecast**")
         if (ARTIFACTS / "rc_dgnn/best_model.pt").is_file():
             p_up, _ = infer_sample_with_graph(sid)
-            st.metric("Predicted direction", "UP" if p_up >= 0.5 else "DOWN", label_visibility="collapsed")
+            direction = "UP" if p_up >= 0.5 else "DOWN"
+            with st.container(key=f"direction-{direction.lower()}"):
+                st.metric("Predicted direction", direction, label_visibility="collapsed")
             st.progress(p_up, text=f"UP {p_up:.1%}  |  DOWN {1 - p_up:.1%}")
             if abs(p_up - 0.5) < 0.05:
                 st.caption("Weak directional signal. The UP probability is within five percentage points of 50%.")
             st.caption("Checkpoint probabilities express model scores. Calibration on held-out data is shown in Model Evaluation.")
         else:
             st.info("The saved RC-DGNN checkpoint is required for a forecast.")
-    with right.container(border=True):
+    with right.container(border=True, key="calendar-card"):
         st.markdown("**Economic calendar release**")
         calendar = []
         for label, key in (("Actual", "actual"), ("Calendar forecast", "forecast"), ("Previous", "previous")):
@@ -224,7 +227,7 @@ def graph(sid, row):
             _, masked = infer_sample_with_graph(sid, remove_reaction=True)
             lines["Reaction inputs masked"] = masked[:, r, s]
         st.line_chart(pd.DataFrame(lines, index=pd.Index(MINUTES, name="Minutes from release grid")),
-                      y_label="Adjacency weight", color=[charts.GOLD_HEX, "#83A9CB"][:len(lines)])
+                      y_label="Adjacency weight", color=[charts.GOLD_HEX, TEAL][:len(lines)])
         summary = f"Selected weight at {minute:+d} min: {adj[bar, r, s]:.3f}"
         if compare:
             summary += f" | Reaction masked: {masked[bar, r, s]:.3f}"
@@ -351,6 +354,7 @@ def ablations():
 
 def main():
     st.set_page_config(page_title="AurumGraph | Gold Intelligence", layout="wide")
+    st.html(DASHBOARD_CSS)
     st.sidebar.title("AurumGraph")
     st.sidebar.caption("Event-Driven Gold Intelligence")
     page = st.sidebar.radio("Navigate", PAGES, label_visibility="collapsed")
