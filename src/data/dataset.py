@@ -11,6 +11,13 @@ Batch keys
   X_macro [B,M] f32 | raw_close [B,T,N] f32 (NaN = missing) | y [B] f32 | is_event [B] bool
   sample_id, event_id (lists of str)
 Models simply ignore keys they do not use.
+
+Revision experiments (all optional; the defaults return exactly the original dataset):
+  make_loaders(variant="fold1")            walk-forward fold1/2/3, preprocessing refitted per fold
+  make_loaders(variant="window30")         reaction window 15/30/45/60/90 min (T = 24 + minutes/5)
+  make_loaders(label="y_h30")              other target, see data/processed/labels_extra.parquet
+  make_loaders(macro="pit")                strict point-in-time macro values
+  make_loaders(mask_assets=["Oil"])        leave-one-asset-out (asset zeroed and marked unobserved)
 """
 from __future__ import annotations
 
@@ -27,10 +34,12 @@ ROOT = Path(__file__).resolve().parents[2]
 PROC = ROOT / "data" / "processed"
 REACTION_FILE = PROC / "reaction_features.npz"   # written by Person 2: X_reaction, reaction_mask, sample_id
 R = 7
+ASSETS = ["Gold", "USD", "Bonds", "Equities", "Oil"]
 
 
 class EventDataset(Dataset):
-    def __init__(self, split: str, proc_dir: Path = PROC):
+    def __init__(self, split: str, proc_dir: Path = PROC, label: str = "y", macro: str = "default",
+                 mask_assets: tuple | list = ()):
         assert split in ("train", "val", "test")
         t = np.load(proc_dir / "tensors.npz", allow_pickle=False)
         samples = pd.read_parquet(proc_dir / "samples.parquet")
@@ -43,8 +52,9 @@ class EventDataset(Dataset):
         self.split = split
         self.arr = {k: t[k] for k in ("X_market", "bar_observed", "X_event", "event_mask", "X_macro", "raw_close", "y")}
         S, T, N, _ = self.arr["X_market"].shape
-        if REACTION_FILE.exists() and proc_dir == PROC:
-            r = np.load(REACTION_FILE, allow_pickle=False)
+        reaction_file = REACTION_FILE if proc_dir == PROC else proc_dir / "reaction_features.npz"
+        if reaction_file.exists():
+            r = np.load(reaction_file, allow_pickle=False)
             rpos = pd.Index(r["sample_id"]).get_indexer(all_ids)
             assert (rpos >= 0).all(), "reaction file is missing samples"
             self.arr["X_reaction"] = r["X_reaction"][rpos].astype(np.float32)
@@ -53,6 +63,24 @@ class EventDataset(Dataset):
             warnings.warn("reaction_features.npz not found: X_reaction is all zeros, reaction_mask all False")
             self.arr["X_reaction"] = np.zeros((S, T, N, R), np.float32)
             self.arr["reaction_mask"] = np.zeros((S, T, N, R), bool)
+        if macro == "pit":
+            m = np.load(proc_dir / "macro_pit.npz", allow_pickle=False)
+            assert (m["sample_id"] == all_ids).all(), "macro_pit.npz out of sync"
+            self.arr["X_macro"] = m["X_macro"]
+        elif macro != "default":
+            raise ValueError("macro must be 'default' or 'pit'")
+        if label != "y":                              # samples without this target are left out
+            if proc_dir != PROC:
+                raise ValueError("extra labels exist for the main dataset only; variants carry their own y")
+            lab = pd.read_parquet(proc_dir / "labels_extra.parquet").set_index("sample_id")[label].reindex(all_ids)
+            self.arr["y"] = lab.to_numpy(np.float32)
+            pos = pos[np.isfinite(self.arr["y"][pos])]
+            self.pos = pos
+        for a in mask_assets:
+            j = ASSETS.index(a)
+            for k, fill in (("X_market", 0), ("bar_observed", False), ("raw_close", np.nan),
+                            ("X_reaction", 0), ("reaction_mask", False)):
+                self.arr[k][:, :, j] = fill
         self.sample_id = all_ids[pos].tolist()
         meta = samples.iloc[pos]
         self.event_id = meta.event_id.fillna("").tolist()
@@ -71,9 +99,11 @@ class EventDataset(Dataset):
         return item
 
 
-def make_loaders(batch_size: int = 64, num_workers: int = 0, seed: int = 42):
+def make_loaders(batch_size: int = 64, num_workers: int = 0, seed: int = 42, variant: str | None = None,
+                 label: str = "y", macro: str = "default", mask_assets: tuple | list = ()):
     g = torch.Generator().manual_seed(seed)
-    tr, va, te = (EventDataset(s) for s in ("train", "val", "test"))
+    tr, va, te = (EventDataset(s, PROC / "variants" / variant if variant else PROC, label, macro, mask_assets)
+                  for s in ("train", "val", "test"))
     return (DataLoader(tr, batch_size, shuffle=True, generator=g, num_workers=num_workers),
             DataLoader(va, batch_size, shuffle=False, num_workers=num_workers),
             DataLoader(te, batch_size, shuffle=False, num_workers=num_workers))

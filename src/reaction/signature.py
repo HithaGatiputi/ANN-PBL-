@@ -19,7 +19,7 @@ FEATURES = (
 
 
 def generate_reaction_signatures(
-    raw_close: np.ndarray, bar_observed: np.ndarray, is_event: np.ndarray
+    raw_close: np.ndarray, bar_observed: np.ndarray, is_event: np.ndarray, rule: str = "3sigma"
 ) -> tuple[np.ndarray, np.ndarray]:
     """Return float32 values and a bool mask, both shaped [S, 36, 5, 7].
 
@@ -55,11 +55,23 @@ def generate_reaction_signatures(
             observed = bar_observed[sample, :, asset] & np.isfinite(prices) & (prices > 0)
             log_prices = np.full(prices.shape, np.nan)
             np.log(prices, out=log_prices, where=observed)
-            _fill_asset(log_prices, values[sample, :, asset], mask[sample, :, asset])
+            _fill_asset(log_prices, values[sample, :, asset], mask[sample, :, asset], rule)
     return values, mask
 
 
-def _fill_asset(log_prices: np.ndarray, values: np.ndarray, mask: np.ndarray) -> None:
+def abnormal_threshold(pre_returns: np.ndarray, scale: float, rule: str = "3sigma") -> float:
+    """Abnormality threshold from pre-event 5-minute returns only: '<k>sigma', 'p95', 'p99' or 'mad3'."""
+    if rule.endswith("sigma"):
+        return float(rule[:-5]) * scale
+    if rule in ("p95", "p99"):
+        return max(float(np.percentile(np.abs(pre_returns), int(rule[1:]))), MIN_SCALE)
+    if rule == "mad3":
+        mad = np.median(np.abs(pre_returns - np.median(pre_returns)))
+        return max(3 * 1.4826 * float(mad), MIN_SCALE)
+    raise ValueError(f"Unknown threshold rule: {rule}")
+
+
+def _fill_asset(log_prices: np.ndarray, values: np.ndarray, mask: np.ndarray, rule: str = "3sigma") -> None:
     pre = log_prices[:PRE_BARS]
     pre_returns = np.diff(pre)
     pre_returns = pre_returns[np.isfinite(pre_returns)]
@@ -68,7 +80,7 @@ def _fill_asset(log_prices: np.ndarray, values: np.ndarray, mask: np.ndarray) ->
 
     scale = max(pre_returns.std(ddof=1), MIN_SCALE)
     reference = pre[np.isfinite(pre)][-1]
-    threshold = 3 * scale
+    threshold = abnormal_threshold(pre_returns, scale, rule)
     post_returns = []
     latency = peak_bar = streak = 0
     peak = streak_sign = 0.0

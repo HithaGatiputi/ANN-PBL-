@@ -36,20 +36,21 @@ CLIP = 10.0          # scaled features are clipped to +-10 std (COVID-era outlie
 RATE_EVENTS = {"Fed Interest Rate Decision"}   # surprise in percentage points, not z-score
 
 
-def window_index(grid: pd.DatetimeIndex, s: pd.DataFrame) -> np.ndarray:
+def window_index(grid: pd.DatetimeIndex, s: pd.DataFrame, T: int = T) -> np.ndarray:
     start = ((s.window_start - grid[0]) // BAR).to_numpy().astype(np.int64)
     return start[:, None] + np.arange(T)[None, :]          # [S, T]
 
 
-def build():
-    s = pd.read_parquet(PROC / "samples.parquet")
-    feats = pd.read_parquet(PROC / "market_features.parquet")
-    panel = pd.read_parquet(PROC / "raw_aligned_market.parquet")
-    schema = json.loads((PROC / "feature_schema.json").read_text())
-    fnames = schema["market_features"]
+def compute(s: pd.DataFrame, ew: pd.DataFrame, feats: pd.DataFrame, panel: pd.DataFrame, fnames: list, T: int = T):
+    """Tensors for samples `s` (columns split, window_start, cutoff, first_event_bar, y) and their events `ew`.
+
+    All fitted preprocessing uses rows with split == "train" of the given `s` only, so walk-forward
+    folds and window variants are each fitted on their own training period.
+    Returns (arrays, fitted) without writing anything.
+    """
     F, N, S = len(fnames), len(ASSETS), len(s)
     assert (feats.index == panel.index).all()
-    idx = window_index(panel.index, s)
+    idx = window_index(panel.index, s, T)
     train = (s.split == "train").to_numpy()
 
     # ---- market features + observation mask
@@ -79,7 +80,7 @@ def build():
     # ---- event features
     ev = pd.read_parquet(PROC / "events.parquet").set_index("event_id")
     emb = np.load(PROC / "event_embeddings.npy")
-    ew = pd.read_parquet(PROC / "event_windows.parquet")
+    ew = ew.copy()
     split_of = s.set_index("sample_id").split
     ew["split"] = ew.sample_id.map(split_of)
     train_ev = ev.loc[ew[ew.split == "train"].event_id.unique()]
@@ -119,23 +120,42 @@ def build():
             event_mask[i, t] = True
 
     y = s.y.to_numpy(np.float32)
-    _validate(s, X, obs, X_event, event_mask, y)
-    np.savez_compressed(
-        PROC / "tensors.npz", X_market=X.astype(np.float32), bar_observed=obs, X_event=X_event,
-        event_mask=event_mask, X_macro=X_macro.astype(np.float32), raw_close=filled.astype(np.float32),
-        y=y, sample_id=s.sample_id.to_numpy().astype(str))
-    with open(PROC / "scaler.pkl", "wb") as f:
-        pickle.dump({"per_asset": scalers, "clip": CLIP, "feature_order": fnames, "asset_order": ASSETS,
-                     "macro_mean": mmu, "macro_std": msd, "macro_order": MACRO}, f)
-    with open(PROC / "pca.pkl", "wb") as f:
-        pickle.dump(pca, f)
+    _validate(s, X, obs, X_event, event_mask, y, T)
+    arrays = dict(X_market=X.astype(np.float32), bar_observed=obs, X_event=X_event, event_mask=event_mask,
+                  X_macro=X_macro.astype(np.float32), raw_close=filled.astype(np.float32), y=y,
+                  sample_id=s.sample_id.to_numpy().astype(str))
+    scaler = {"per_asset": scalers, "clip": CLIP, "feature_order": fnames, "asset_order": ASSETS,
+              "macro_mean": mmu, "macro_std": msd, "macro_order": MACRO}
+    return arrays, {"scaler": scaler, "pca": pca}
+
+
+def save(out_dir: Path, arrays: dict, fitted: dict) -> None:
+    np.savez_compressed(out_dir / "tensors.npz", **arrays)
+    for name in ("scaler", "pca"):
+        with open(out_dir / f"{name}.pkl", "wb") as f:
+            pickle.dump(fitted[name], f)
+
+
+def load_inputs():
+    schema = json.loads((PROC / "feature_schema.json").read_text())
+    return (pd.read_parquet(PROC / "samples.parquet"), pd.read_parquet(PROC / "event_windows.parquet"),
+            pd.read_parquet(PROC / "market_features.parquet"), pd.read_parquet(PROC / "raw_aligned_market.parquet"),
+            schema)
+
+
+def build():
+    s, ew, feats, panel, schema = load_inputs()
+    arrays, fitted = compute(s, ew, feats, panel, schema["market_features"])
+    save(PROC, arrays, fitted)
+    X, X_event, X_macro, pca = arrays["X_market"], arrays["X_event"], arrays["X_macro"], fitted["pca"]
+    N, E, P = X.shape[2], X_event.shape[2], pca.n_components_
 
     schema.update({
         "T": T, "N": N, "E": E, "K": len(CATEGORIES), "M": len(MACRO),
         "event_vector_layout": {
-            "finbert_pca": [0, z_emb.shape[1]],
-            "sentiment_pos_neu_neg": [z_emb.shape[1], z_emb.shape[1] + 3],
-            "category_multi_hot": [z_emb.shape[1] + 3, z_emb.shape[1] + 3 + len(CATEGORIES)],
+            "finbert_pca": [0, P],
+            "sentiment_pos_neu_neg": [P, P + 3],
+            "category_multi_hot": [P + 3, P + 3 + len(CATEGORIES)],
             "surprise": E - 2, "surprise_available": E - 1,
         },
         "categories": CATEGORIES,
@@ -151,7 +171,7 @@ def build():
           f"PCA var {pca.explained_variance_ratio_.sum():.3f}")
 
 
-def _validate(s, X, obs, X_event, event_mask, y):
+def _validate(s, X, obs, X_event, event_mask, y, T=T):
     assert np.isfinite(X).all() and np.isfinite(X_event).all()
     for i, fb in enumerate(s.first_event_bar.to_numpy()):
         assert not event_mask[i, :fb].any(), "event visible before its first bar"

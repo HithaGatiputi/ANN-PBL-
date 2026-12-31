@@ -1,0 +1,1578 @@
+{
+ "seeds": [
+  42,
+  43,
+  44,
+  45,
+  46
+ ],
+ "training": {
+  "weight_decay": 0.03,
+  "label_smoothing": 0.05,
+  "batch_size": 64,
+  "max_epochs": 40,
+  "patience": 8,
+  "clip": 1.0,
+  "schedule": "cosine to 0.1 lr",
+  "selection": "validation ROC-AUC"
+ },
+ "tuning_grid": [
+  {
+   "lr": 0.0003,
+   "dropout": 0.2
+  },
+  {
+   "lr": 0.0003,
+   "dropout": 0.4
+  },
+  {
+   "lr": 0.001,
+   "dropout": 0.2
+  },
+  {
+   "lr": 0.001,
+   "dropout": 0.4
+  }
+ ],
+ "primary_comparison": "RC-DGNN versus each baseline, main split, difference in ROC-AUC, bootstrap clustered by New York trading day, Holm correction",
+ "runs": [
+  {
+   "exp": "main",
+   "name": "rc_dgnn",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold1",
+   "name": "rc_dgnn",
+   "model": "rc_dgnn",
+   "data": {
+    "variant": "fold1"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold2",
+   "name": "rc_dgnn",
+   "model": "rc_dgnn",
+   "data": {
+    "variant": "fold2"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold3",
+   "name": "rc_dgnn",
+   "model": "rc_dgnn",
+   "data": {
+    "variant": "fold3"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "main",
+   "name": "market_lstm",
+   "model": "market_lstm",
+   "data": {},
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold1",
+   "name": "market_lstm",
+   "model": "market_lstm",
+   "data": {
+    "variant": "fold1"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold2",
+   "name": "market_lstm",
+   "model": "market_lstm",
+   "data": {
+    "variant": "fold2"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold3",
+   "name": "market_lstm",
+   "model": "market_lstm",
+   "data": {
+    "variant": "fold3"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "main",
+   "name": "market_event_lstm",
+   "model": "market_event_lstm",
+   "data": {},
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold1",
+   "name": "market_event_lstm",
+   "model": "market_event_lstm",
+   "data": {
+    "variant": "fold1"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold2",
+   "name": "market_event_lstm",
+   "model": "market_event_lstm",
+   "data": {
+    "variant": "fold2"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold3",
+   "name": "market_event_lstm",
+   "model": "market_event_lstm",
+   "data": {
+    "variant": "fold3"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "main",
+   "name": "static_gnn_lstm",
+   "model": "static_gnn_lstm",
+   "data": {},
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold1",
+   "name": "static_gnn_lstm",
+   "model": "static_gnn_lstm",
+   "data": {
+    "variant": "fold1"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold2",
+   "name": "static_gnn_lstm",
+   "model": "static_gnn_lstm",
+   "data": {
+    "variant": "fold2"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold3",
+   "name": "static_gnn_lstm",
+   "model": "static_gnn_lstm",
+   "data": {
+    "variant": "fold3"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "main",
+   "name": "event_dynamic_gnn",
+   "model": "event_dynamic_gnn",
+   "data": {},
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold1",
+   "name": "event_dynamic_gnn",
+   "model": "event_dynamic_gnn",
+   "data": {
+    "variant": "fold1"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold2",
+   "name": "event_dynamic_gnn",
+   "model": "event_dynamic_gnn",
+   "data": {
+    "variant": "fold2"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold3",
+   "name": "event_dynamic_gnn",
+   "model": "event_dynamic_gnn",
+   "data": {
+    "variant": "fold3"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "main",
+   "name": "gru",
+   "model": "gru",
+   "data": {},
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold1",
+   "name": "gru",
+   "model": "gru",
+   "data": {
+    "variant": "fold1"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold2",
+   "name": "gru",
+   "model": "gru",
+   "data": {
+    "variant": "fold2"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold3",
+   "name": "gru",
+   "model": "gru",
+   "data": {
+    "variant": "fold3"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "main",
+   "name": "tcn",
+   "model": "tcn",
+   "data": {},
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold1",
+   "name": "tcn",
+   "model": "tcn",
+   "data": {
+    "variant": "fold1"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold2",
+   "name": "tcn",
+   "model": "tcn",
+   "data": {
+    "variant": "fold2"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold3",
+   "name": "tcn",
+   "model": "tcn",
+   "data": {
+    "variant": "fold3"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "main",
+   "name": "transformer",
+   "model": "transformer",
+   "data": {},
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold1",
+   "name": "transformer",
+   "model": "transformer",
+   "data": {
+    "variant": "fold1"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold2",
+   "name": "transformer",
+   "model": "transformer",
+   "data": {
+    "variant": "fold2"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold3",
+   "name": "transformer",
+   "model": "transformer",
+   "data": {
+    "variant": "fold3"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "main",
+   "name": "itransformer",
+   "model": "itransformer",
+   "data": {},
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold1",
+   "name": "itransformer",
+   "model": "itransformer",
+   "data": {
+    "variant": "fold1"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold2",
+   "name": "itransformer",
+   "model": "itransformer",
+   "data": {
+    "variant": "fold2"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold3",
+   "name": "itransformer",
+   "model": "itransformer",
+   "data": {
+    "variant": "fold3"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "main",
+   "name": "gatv2_lstm",
+   "model": "gatv2_lstm",
+   "data": {},
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold1",
+   "name": "gatv2_lstm",
+   "model": "gatv2_lstm",
+   "data": {
+    "variant": "fold1"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold2",
+   "name": "gatv2_lstm",
+   "model": "gatv2_lstm",
+   "data": {
+    "variant": "fold2"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold3",
+   "name": "gatv2_lstm",
+   "model": "gatv2_lstm",
+   "data": {
+    "variant": "fold3"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "main",
+   "name": "mtgnn",
+   "model": "mtgnn",
+   "data": {},
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold1",
+   "name": "mtgnn",
+   "model": "mtgnn",
+   "data": {
+    "variant": "fold1"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold2",
+   "name": "mtgnn",
+   "model": "mtgnn",
+   "data": {
+    "variant": "fold2"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold3",
+   "name": "mtgnn",
+   "model": "mtgnn",
+   "data": {
+    "variant": "fold3"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "main",
+   "name": "logistic",
+   "model": "logistic",
+   "data": {},
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold1",
+   "name": "logistic",
+   "model": "logistic",
+   "data": {
+    "variant": "fold1"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold2",
+   "name": "logistic",
+   "model": "logistic",
+   "data": {
+    "variant": "fold2"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold3",
+   "name": "logistic",
+   "model": "logistic",
+   "data": {
+    "variant": "fold3"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "main",
+   "name": "random_forest",
+   "model": "random_forest",
+   "data": {},
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold1",
+   "name": "random_forest",
+   "model": "random_forest",
+   "data": {
+    "variant": "fold1"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold2",
+   "name": "random_forest",
+   "model": "random_forest",
+   "data": {
+    "variant": "fold2"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold3",
+   "name": "random_forest",
+   "model": "random_forest",
+   "data": {
+    "variant": "fold3"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "main",
+   "name": "xgboost",
+   "model": "xgboost",
+   "data": {},
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold1",
+   "name": "xgboost",
+   "model": "xgboost",
+   "data": {
+    "variant": "fold1"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold2",
+   "name": "xgboost",
+   "model": "xgboost",
+   "data": {
+    "variant": "fold2"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold3",
+   "name": "xgboost",
+   "model": "xgboost",
+   "data": {
+    "variant": "fold3"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "main",
+   "name": "lightgbm",
+   "model": "lightgbm",
+   "data": {},
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold1",
+   "name": "lightgbm",
+   "model": "lightgbm",
+   "data": {
+    "variant": "fold1"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold2",
+   "name": "lightgbm",
+   "model": "lightgbm",
+   "data": {
+    "variant": "fold2"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "fold3",
+   "name": "lightgbm",
+   "model": "lightgbm",
+   "data": {
+    "variant": "fold3"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "macro",
+   "name": "macro_original_rule",
+   "model": "rc_dgnn",
+   "data": {
+    "macro": "default"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "threshold",
+   "name": "2sigma",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {
+    "rule": "2sigma"
+   },
+   "arch": {}
+  },
+  {
+   "exp": "threshold",
+   "name": "2.5sigma",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {
+    "rule": "2.5sigma"
+   },
+   "arch": {}
+  },
+  {
+   "exp": "threshold",
+   "name": "3.5sigma",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {
+    "rule": "3.5sigma"
+   },
+   "arch": {}
+  },
+  {
+   "exp": "threshold",
+   "name": "4sigma",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {
+    "rule": "4sigma"
+   },
+   "arch": {}
+  },
+  {
+   "exp": "threshold",
+   "name": "p95",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {
+    "rule": "p95"
+   },
+   "arch": {}
+  },
+  {
+   "exp": "threshold",
+   "name": "p99",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {
+    "rule": "p99"
+   },
+   "arch": {}
+  },
+  {
+   "exp": "threshold",
+   "name": "mad3",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {
+    "rule": "mad3"
+   },
+   "arch": {}
+  },
+  {
+   "exp": "window",
+   "name": "rc_dgnn_w15",
+   "model": "rc_dgnn",
+   "data": {
+    "variant": "window15"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "window",
+   "name": "xgboost_w15",
+   "model": "xgboost",
+   "data": {
+    "variant": "window15"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "window",
+   "name": "rc_dgnn_w30",
+   "model": "rc_dgnn",
+   "data": {
+    "variant": "window30"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "window",
+   "name": "xgboost_w30",
+   "model": "xgboost",
+   "data": {
+    "variant": "window30"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "window",
+   "name": "rc_dgnn_w45",
+   "model": "rc_dgnn",
+   "data": {
+    "variant": "window45"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "window",
+   "name": "xgboost_w45",
+   "model": "xgboost",
+   "data": {
+    "variant": "window45"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "window",
+   "name": "rc_dgnn_w60",
+   "model": "rc_dgnn",
+   "data": {
+    "variant": "window60"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "window",
+   "name": "xgboost_w60",
+   "model": "xgboost",
+   "data": {
+    "variant": "window60"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "window",
+   "name": "rc_dgnn_w90",
+   "model": "rc_dgnn",
+   "data": {
+    "variant": "window90"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "window",
+   "name": "xgboost_w90",
+   "model": "xgboost",
+   "data": {
+    "variant": "window90"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "feature",
+   "name": "without_latency",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {
+    "reaction_keep": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ]
+   },
+   "arch": {}
+  },
+  {
+   "exp": "feature",
+   "name": "without_direction",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {
+    "reaction_keep": [
+     0,
+     2,
+     3,
+     4,
+     5,
+     6
+    ]
+   },
+   "arch": {}
+  },
+  {
+   "exp": "feature",
+   "name": "without_magnitude",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {
+    "reaction_keep": [
+     0,
+     1,
+     3,
+     4,
+     5,
+     6
+    ]
+   },
+   "arch": {}
+  },
+  {
+   "exp": "feature",
+   "name": "without_volatility_change",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {
+    "reaction_keep": [
+     0,
+     1,
+     2,
+     4,
+     5,
+     6
+    ]
+   },
+   "arch": {}
+  },
+  {
+   "exp": "feature",
+   "name": "without_time_to_peak",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {
+    "reaction_keep": [
+     0,
+     1,
+     2,
+     3,
+     5,
+     6
+    ]
+   },
+   "arch": {}
+  },
+  {
+   "exp": "feature",
+   "name": "without_persistence",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {
+    "reaction_keep": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     6
+    ]
+   },
+   "arch": {}
+  },
+  {
+   "exp": "feature",
+   "name": "without_decay",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {
+    "reaction_keep": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "arch": {}
+  },
+  {
+   "exp": "feature_group",
+   "name": "B_dir_mag",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {
+    "reaction_keep": [
+     1,
+     2
+    ]
+   },
+   "arch": {}
+  },
+  {
+   "exp": "feature_group",
+   "name": "C_mag_vol",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {
+    "reaction_keep": [
+     2,
+     3
+    ]
+   },
+   "arch": {}
+  },
+  {
+   "exp": "feature_group",
+   "name": "D_lat_peak",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {
+    "reaction_keep": [
+     0,
+     4
+    ]
+   },
+   "arch": {}
+  },
+  {
+   "exp": "feature_group",
+   "name": "E_pers_decay",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {
+    "reaction_keep": [
+     5,
+     6
+    ]
+   },
+   "arch": {}
+  },
+  {
+   "exp": "feature_group",
+   "name": "F_dir_mag_pers",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {
+    "reaction_keep": [
+     1,
+     2,
+     5
+    ]
+   },
+   "arch": {}
+  },
+  {
+   "exp": "feature_group",
+   "name": "G_none",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {},
+   "arch": {
+    "use_reaction": false,
+    "condition_edges_on_reaction": false
+   }
+  },
+  {
+   "exp": "architecture",
+   "name": "static_graph",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {},
+   "arch": {
+    "dynamic_graph": false
+   }
+  },
+  {
+   "exp": "architecture",
+   "name": "dynamic_without_reaction",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {},
+   "arch": {
+    "use_reaction": false,
+    "condition_edges_on_reaction": false
+   }
+  },
+  {
+   "exp": "architecture",
+   "name": "reaction_nodes_only",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {},
+   "arch": {
+    "condition_edges_on_reaction": false
+   }
+  },
+  {
+   "exp": "architecture",
+   "name": "reaction_edges_only",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {},
+   "arch": {
+    "reaction_in_nodes": false
+   }
+  },
+  {
+   "exp": "architecture",
+   "name": "no_event_embeddings",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {},
+   "arch": {
+    "use_event_embeddings": false
+   }
+  },
+  {
+   "exp": "architecture",
+   "name": "no_macro",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {
+    "zero_macro": true
+   },
+   "arch": {}
+  },
+  {
+   "exp": "architecture",
+   "name": "no_gold_residual",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {},
+   "arch": {
+    "gold_residual": false
+   }
+  },
+  {
+   "exp": "architecture",
+   "name": "no_reaction_pooling",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {},
+   "arch": {
+    "reaction_pool": false
+   }
+  },
+  {
+   "exp": "architecture",
+   "name": "ordinary_gat",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {},
+   "arch": {
+    "plain_gat": true
+   }
+  },
+  {
+   "exp": "architecture",
+   "name": "fixed_correlation_graph",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {},
+   "arch": {
+    "graph": "abs_corr"
+   }
+  },
+  {
+   "exp": "graph_type",
+   "name": "pearson",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {},
+   "arch": {
+    "graph": "pearson"
+   }
+  },
+  {
+   "exp": "graph_type",
+   "name": "mutual_info",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {},
+   "arch": {
+    "graph": "mutual_info"
+   }
+  },
+  {
+   "exp": "graph_type",
+   "name": "full",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {},
+   "arch": {
+    "graph": "full"
+   }
+  },
+  {
+   "exp": "graph_type",
+   "name": "rolling_corr",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {},
+   "arch": {
+    "graph": "rolling_corr"
+   }
+  },
+  {
+   "exp": "horizon",
+   "name": "rc_dgnn_h15",
+   "model": "rc_dgnn",
+   "data": {
+    "label": "y_common_h15"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "horizon",
+   "name": "market_lstm_h15",
+   "model": "market_lstm",
+   "data": {
+    "label": "y_common_h15"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "horizon",
+   "name": "xgboost_h15",
+   "model": "xgboost",
+   "data": {
+    "label": "y_common_h15"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "horizon",
+   "name": "rc_dgnn_h30",
+   "model": "rc_dgnn",
+   "data": {
+    "label": "y_common_h30"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "horizon",
+   "name": "market_lstm_h30",
+   "model": "market_lstm",
+   "data": {
+    "label": "y_common_h30"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "horizon",
+   "name": "xgboost_h30",
+   "model": "xgboost",
+   "data": {
+    "label": "y_common_h30"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "horizon",
+   "name": "rc_dgnn_h60",
+   "model": "rc_dgnn",
+   "data": {
+    "label": "y_common_h60"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "horizon",
+   "name": "market_lstm_h60",
+   "model": "market_lstm",
+   "data": {
+    "label": "y_common_h60"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "horizon",
+   "name": "xgboost_h60",
+   "model": "xgboost",
+   "data": {
+    "label": "y_common_h60"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "horizon",
+   "name": "rc_dgnn_h120",
+   "model": "rc_dgnn",
+   "data": {
+    "label": "y_common_h120"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "horizon",
+   "name": "market_lstm_h120",
+   "model": "market_lstm",
+   "data": {
+    "label": "y_common_h120"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "horizon",
+   "name": "xgboost_h120",
+   "model": "xgboost",
+   "data": {
+    "label": "y_common_h120"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "horizon",
+   "name": "rc_dgnn_h240",
+   "model": "rc_dgnn",
+   "data": {
+    "label": "y_common_h240"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "horizon",
+   "name": "market_lstm_h240",
+   "model": "market_lstm",
+   "data": {
+    "label": "y_common_h240"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "horizon",
+   "name": "xgboost_h240",
+   "model": "xgboost",
+   "data": {
+    "label": "y_common_h240"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "neutral_zone",
+   "name": "nz010",
+   "model": "rc_dgnn",
+   "data": {
+    "label": "y_nz010"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "neutral_zone",
+   "name": "nz025",
+   "model": "rc_dgnn",
+   "data": {
+    "label": "y_nz025"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "neutral_zone",
+   "name": "nz050",
+   "model": "rc_dgnn",
+   "data": {
+    "label": "y_nz050"
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "regression",
+   "name": "r_norm",
+   "model": "rc_dgnn",
+   "data": {
+    "label": "r_norm"
+   },
+   "edit": {},
+   "arch": {},
+   "task": "regression"
+  },
+  {
+   "exp": "multitask",
+   "name": "direction_vol_absret",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {},
+   "arch": {},
+   "task": "multitask"
+  },
+  {
+   "exp": "asset_add",
+   "name": "Gold",
+   "model": "rc_dgnn",
+   "data": {
+    "mask_assets": [
+     "USD",
+     "Bonds",
+     "Equities",
+     "Oil"
+    ]
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "asset_add",
+   "name": "Gold+USD",
+   "model": "rc_dgnn",
+   "data": {
+    "mask_assets": [
+     "Bonds",
+     "Equities",
+     "Oil"
+    ]
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "asset_add",
+   "name": "Gold+USD+Bonds",
+   "model": "rc_dgnn",
+   "data": {
+    "mask_assets": [
+     "Equities",
+     "Oil"
+    ]
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "asset_add",
+   "name": "Gold+USD+Bonds+Equities",
+   "model": "rc_dgnn",
+   "data": {
+    "mask_assets": [
+     "Oil"
+    ]
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "asset_drop",
+   "name": "without_USD",
+   "model": "rc_dgnn",
+   "data": {
+    "mask_assets": [
+     "USD"
+    ]
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "asset_drop",
+   "name": "without_Bonds",
+   "model": "rc_dgnn",
+   "data": {
+    "mask_assets": [
+     "Bonds"
+    ]
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "asset_drop",
+   "name": "without_Equities",
+   "model": "rc_dgnn",
+   "data": {
+    "mask_assets": [
+     "Equities"
+    ]
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "asset_drop",
+   "name": "without_Oil",
+   "model": "rc_dgnn",
+   "data": {
+    "mask_assets": [
+     "Oil"
+    ]
+   },
+   "edit": {},
+   "arch": {}
+  },
+  {
+   "exp": "information",
+   "name": "J1_market",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {
+    "zero_macro": true
+   },
+   "arch": {
+    "use_reaction": false,
+    "condition_edges_on_reaction": false,
+    "use_event_context": false
+   }
+  },
+  {
+   "exp": "information",
+   "name": "J2_category",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {
+    "event_keep": [
+     35,
+     36,
+     37,
+     38,
+     39,
+     40,
+     41
+    ],
+    "zero_macro": true
+   },
+   "arch": {
+    "use_reaction": false,
+    "condition_edges_on_reaction": false
+   }
+  },
+  {
+   "exp": "information",
+   "name": "J3_surprise",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {
+    "event_keep": [
+     42,
+     43
+    ],
+    "zero_macro": true
+   },
+   "arch": {
+    "use_reaction": false,
+    "condition_edges_on_reaction": false
+   }
+  },
+  {
+   "exp": "information",
+   "name": "J4_finbert",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {
+    "event_keep": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31,
+     32,
+     33,
+     34
+    ],
+    "zero_macro": true
+   },
+   "arch": {
+    "use_reaction": false,
+    "condition_edges_on_reaction": false
+   }
+  },
+  {
+   "exp": "information",
+   "name": "J5_reaction",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {
+    "zero_macro": true
+   },
+   "arch": {
+    "use_event_context": false
+   }
+  },
+  {
+   "exp": "information",
+   "name": "J6_category_surprise",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {
+    "event_keep": [
+     35,
+     36,
+     37,
+     38,
+     39,
+     40,
+     41,
+     42,
+     43
+    ],
+    "zero_macro": true
+   },
+   "arch": {
+    "use_reaction": false,
+    "condition_edges_on_reaction": false
+   }
+  },
+  {
+   "exp": "information",
+   "name": "J7_reaction_event",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {
+    "zero_macro": true
+   },
+   "arch": {}
+  }
+ ]
+}

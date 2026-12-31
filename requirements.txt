@@ -13,5 +13,9 @@ requests==2.34.2
 jupyter==1.1.1
 nbformat==5.11.1
 nbconvert==7.17.2
+# Revision experiments (src/experiments)
+scipy==1.17.1
+xgboost==3.2.0
+lightgbm==4.7.0
 # Person 2 / Person 3 add their own (torch-geometric, streamlit) in their branches.
 streamlit>=1.35.0

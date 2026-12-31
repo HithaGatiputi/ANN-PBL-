@@ -1,0 +1,39 @@
+{
+  "note": "Registered revision experiments. 'data' holds the keyword arguments for src.data.dataset.make_loaders. Select models on validation only; use test once per registered run.",
+  "seeds": [42, 43, 44, 45, 46],
+  "main": {"data": {}},
+  "walk_forward": {
+    "fold1": {"data": {"variant": "fold1"}, "train": "2019-2021", "val": "2022", "test": "2023"},
+    "fold2": {"data": {"variant": "fold2"}, "train": "2019-2022", "val": "2023", "test": "2024"},
+    "fold3": {"data": {"variant": "fold3"}, "train": "2019-2023", "val": "2024", "test": "2025"}
+  },
+  "horizon": {
+    "h15": {"data": {"label": "y_common_h15"}},
+    "h30": {"data": {"label": "y_common_h30"}},
+    "h60": {"data": {"label": "y_common_h60"}},
+    "h120": {"data": {"label": "y_common_h120"}},
+    "h240": {"data": {"label": "y_common_h240"}}
+  },
+  "neutral_zone": {
+    "k010": {"data": {"label": "y_nz010"}},
+    "k025": {"data": {"label": "y_nz025"}},
+    "k050": {"data": {"label": "y_nz050"}}
+  },
+  "regression": {"r_norm": {"data": {"label": "r_norm"}, "loss": "regression, not BCE"}},
+  "reaction_window": {
+    "w15": {"data": {"variant": "window15"}, "T": 27},
+    "w30": {"data": {"variant": "window30"}, "T": 30},
+    "w45": {"data": {"variant": "window45"}, "T": 33},
+    "w60": {"data": {"variant": "window60"}, "T": 36},
+    "w90": {"data": {"variant": "window90"}, "T": 42}
+  },
+  "leave_one_asset_out": {
+    "no_usd": {"data": {"mask_assets": ["USD"]}},
+    "no_bonds": {"data": {"mask_assets": ["Bonds"]}},
+    "no_equities": {"data": {"mask_assets": ["Equities"]}},
+    "no_oil": {"data": {"mask_assets": ["Oil"]}},
+    "no_gold": {"data": {"mask_assets": ["Gold"]}}
+  },
+  "macro_point_in_time": {"pit": {"data": {"macro": "pit"}}},
+  "second_gold_source": {"comex": {"rescore_only": "join test predictions with data/processed/gold_alt_labels.parquet on sample_id, use y_comex"}}
+}

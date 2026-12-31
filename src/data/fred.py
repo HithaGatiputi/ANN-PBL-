@@ -61,5 +61,25 @@ def macro_asof(cutoffs_utc: pd.Series) -> pd.DataFrame:
     return out
 
 
+def macro_pit(cutoffs_utc: pd.Series, lag_days: int = 1) -> pd.DataFrame:
+    """Strict point-in-time version: a value dated d is usable only from 18:00 New York time on the
+    next US business day. That is later than every series' normal publication time (H.15 yields and
+    breakevens; effective fed funds rate on the next business morning), so it is a safe upper bound."""
+    from pandas.tseries.holiday import USFederalHolidayCalendar
+    from pandas.tseries.offsets import CustomBusinessDay
+    df = pd.read_csv(OUT, parse_dates=["date"]).set_index("date")
+    bday = CustomBusinessDay(calendar=USFederalHolidayCalendar(), n=lag_days)
+    cut = pd.DatetimeIndex(cutoffs_utc).tz_convert("UTC").as_unit("ns").asi8
+    out = {}
+    for c in SERIES:
+        v = df[c].dropna()
+        avail = pd.DatetimeIndex([d + bday for d in v.index]) + pd.Timedelta(hours=18)
+        avail = avail.tz_localize("America/New_York").tz_convert("UTC").as_unit("ns").asi8
+        k = avail.searchsorted(cut, side="right") - 1
+        assert (k >= 0).all()
+        out[c] = v.to_numpy()[k]
+    return pd.DataFrame(out, index=cutoffs_utc.index)
+
+
 if __name__ == "__main__":
     download()

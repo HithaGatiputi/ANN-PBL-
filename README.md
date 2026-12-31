@@ -58,6 +58,44 @@ batch["y"]             # [B]             1 = gold up after 60 min
 Asset order everywhere: `0 Gold, 1 USD, 2 Bonds, 3 Equities, 4 Oil`. Full key list: DATA_CONTRACT.md §10.
 Every model must use these loaders and the splits in `data/processed/splits.json`; never re-split.
 
+## Revision experiments
+
+The main dataset (`data/processed/*.npz, *.parquet`) is unchanged. The additions are opt-in; every run is registered in
+`configs/experiments.json`.
+
+```python
+make_loaders(variant="fold1")          # walk-forward fold1/2/3 (test 2023, 2024, 2025)
+make_loaders(variant="window30")       # reaction window 15/30/45/60/90 min; T = 24 + minutes/5
+make_loaders(label="y_common_h120")    # horizons 15/30/60/120/240; neutral zone y_nz010/025/050; r_norm
+make_loaders(macro="pit")              # strict point-in-time macro values
+make_loaders(mask_assets=["Oil"])      # leave-one-asset-out
+```
+
+`window60` holds fewer samples than the main dataset, because all five windows share one sample set. Compare windows with
+each other, not with the main result. Models that hard-code T = 36 need T taken from the batch.
+
+Rebuild: `python -m` each of `src.preprocessing.extra_labels`, `src.preprocessing.variants`, `src.data.audit`,
+`src.data.gold_alt`, `src.visualization.revision_tables`. Outputs: `reports/tables/`, `reports/figures/revision/`,
+`reports/point_in_time_audit.md`.
+
+## Model experiments
+
+All baselines, ablations, walk-forward folds, windows, horizons and asset tests: 684 training runs, 5 seeds each
+(logistic regression 1). Needs the revision data above. Finished runs are skipped, so an interrupted command can be repeated.
+
+```bash
+.venv/bin/python -m src.experiments.run tune 6   # hyperparameters, validation AUC only (6 = worker processes)
+.venv/bin/python -m src.experiments.run all 6    # neural models, about 6 hours on an 8-core laptop
+.venv/bin/python -m src.experiments.trees        # logistic regression, random forest, XGBoost, LightGBM
+.venv/bin/python -m src.experiments.analyse      # result tables and charts
+.venv/bin/python -m src.experiments.graphs       # learned-graph analysis
+.venv/bin/python -m src.experiments.backtest     # returns before costs
+.venv/bin/python -m pytest tests -q
+```
+
+Outputs: `reports/tables/experiments/`, `reports/figures/experiments/`; predictions in `artifacts/experiments/` (git-ignored).
+On macOS, `trees` uses the OpenMP library bundled with torch, so Homebrew's `libomp` is not needed.
+
 ## Layout
 
 ```

@@ -237,6 +237,9 @@ assert ((samples.r > 0) == (samples.y == 1)).all()
 | v1 | 2026-12-04 | Initial draft | P2 |
 | v2 | 2026-12-04 | Final sources and dimensions; event visibility rule; `X_macro`, `raw_close`, `event_id` keys; reaction hand-off file; Oil = Brent | P1 |
 
+**Revision additions (main dataset, schema and splits unchanged):** optional `make_loaders` arguments `variant`, `label`, `macro`,
+`mask_assets`; see README "Revision experiments" and `configs/experiments.json`.
+
 ## 14. Deliverable files (Person 1)
 
 `data/processed/`: `market_features.parquet`, `raw_aligned_market.parquet`, `events.parquet`, `event_embeddings.npy`, `event_windows.parquet`, `samples.parquet`, `splits.json`, `feature_schema.json`, `scaler.pkl`, `pca.pkl`
