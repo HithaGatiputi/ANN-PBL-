@@ -80,8 +80,8 @@ Rebuild: `python -m` each of `src.preprocessing.extra_labels`, `src.preprocessin
 
 ## Model experiments
 
-All baselines, ablations, walk-forward folds, windows, horizons and asset tests: 684 training runs, 5 seeds each
-(logistic regression 1). Needs the revision data above. Finished runs are skipped, so an interrupted command can be repeated.
+All baselines, ablations, walk-forward folds, windows, horizons, asset and self-loop tests: 694 training runs, 5 seeds each
+(logistic regression 1). The 10 self-loop runs were registered after the first 684 had finished. Needs the revision data above. Finished runs are skipped, so an interrupted command can be repeated.
 
 ```bash
 .venv/bin/python -m src.experiments.run tune 6   # hyperparameters, validation AUC only (6 = worker processes)
@@ -90,6 +90,9 @@ All baselines, ablations, walk-forward folds, windows, horizons and asset tests:
 .venv/bin/python -m src.experiments.analyse      # result tables and charts
 .venv/bin/python -m src.experiments.graphs       # learned-graph analysis
 .venv/bin/python -m src.experiments.backtest     # returns before costs
+.venv/bin/python -m src.experiments.extras overlap   # several releases close together
+.venv/bin/python -m src.experiments.extras cost      # time per epoch and memory; run on an idle machine
+.venv/bin/python -m src.experiments.extras figures   # protocol, feature heatmap, horizon chart
 .venv/bin/python -m pytest tests -q
 ```
 

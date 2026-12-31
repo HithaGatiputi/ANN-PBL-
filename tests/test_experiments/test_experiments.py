@@ -102,3 +102,31 @@ def test_backtest_trades_do_not_overlap():
         if c >= last and np.isfinite(g.Gold_open.get(c + pd.Timedelta(minutes=5), np.nan)):
             last, n = h, n + 1
     assert len(t) == n < len(s)
+
+
+@pytest.mark.parametrize("share", [0.25, 0.75])
+def test_self_loop_share(small, share):
+    a, b = small
+    base = build(MAIN, HP, a).eval()
+    m = build(S[("self_loop", f"self_loop_{share:.2f}")], HP, a).eval()
+    m.load_state_dict(base.state_dict())
+    with torch.no_grad():
+        g0, g = base(b, return_graph=True)[1], m(b, return_graph=True)[1]
+    eye = torch.eye(5)
+    assert torch.allclose(g.sum(-1), torch.ones_like(g.sum(-1)), atol=1e-5)
+    assert (g.diagonal(dim1=-2, dim2=-1) >= share - 1e-6).all()
+    assert torch.allclose((g - share * eye) / (1 - share), 2 * g0 - eye, atol=1e-5)   # same learned part
+
+
+def test_overlap_flags_match_direct_count():
+    from src.experiments.extras import overlap_flags
+    s, f = samples(), overlap_flags()
+    t = pd.read_parquet(PROC / "events.parquet").timestamp_utc
+    five = pd.Timedelta("5min")
+    for i in np.random.default_rng(0).choice(len(s), 150, replace=False):
+        r, g = s.iloc[i], f.iloc[i]
+        inside = lambda lo, hi: int(((t >= lo) & (t < hi)).sum())
+        assert g.same_bar == inside(r.tau, r.tau + five) - int(r.is_event)
+        assert g.later == inside(r.tau + five, r.cutoff) and g.target == inside(r.cutoff, r.target_time)
+        assert g.same_bar + g.later + g.earlier + int(r.is_event) == r.n_window_events   # agrees with the dataset build
+    assert (f.min(numeric_only=True) >= 0).all() and not f.single_event[~s.is_event].any()

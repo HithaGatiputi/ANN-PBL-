@@ -74,6 +74,8 @@ def specs() -> list[dict]:
                     ("J5_reaction", no_e, {}), ("J6_category_surprise", no_r, {"event_keep": CAT + SUR}),
                     ("J7_reaction_event", {}, {})]:
         add("information", k, arch=a, edit={**e, **NOMACRO})
+    for v in (0.25, 0.75):                                      # added after the first 684 runs; 0.5 is the main model
+        add("self_loop", f"self_loop_{v:.2f}", arch={"self_loop": v}, added_later=True)
     return out
 
 

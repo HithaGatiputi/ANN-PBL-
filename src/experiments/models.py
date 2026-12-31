@@ -20,10 +20,10 @@ class RCDGNNX(RCDGNN):
     """RCDGNN plus switches the original config lacks. With all defaults it is identical to RCDGNN."""
 
     def __init__(self, config: RCDGNNConfig, *, reaction_in_nodes=True, gold_residual=True, reaction_pool=True,
-                 plain_gat=False, adjacency: Tensor | None = None, n_out: int = 1):
+                 plain_gat=False, self_loop: float = 0.5, adjacency: Tensor | None = None, n_out: int = 1):
         super().__init__(config)
         self.reaction_in_nodes, self.gold_residual, self.reaction_pool = reaction_in_nodes, gold_residual, reaction_pool
-        self.plain_gat, self.n_out = plain_gat, n_out
+        self.plain_gat, self.n_out, self.self_loop = plain_gat, n_out, self_loop
         self.register_buffer("fixed_adj", adjacency)            # [N,N], or None
         if n_out > 1:
             self.predictor[-1] = nn.Linear(config.lstm_dim, n_out)
@@ -50,6 +50,9 @@ class RCDGNNX(RCDGNN):
             adj = batch["adjacency"]
         else:
             adj = self.edge_generator(self.edge_dropout(nodes if cfg.condition_edges_on_reaction else market), event)
+            if self.self_loop != 0.5:                           # generator returns (softmax + I) / 2; reweight the two parts
+                eye = torch.eye(N, dtype=adj.dtype)
+                adj = self.self_loop * eye + (1 - self.self_loop) * (2 * adj - eye).clamp_min(0)
         if adjacency_hook is not None:
             adj = adjacency_hook(adj)
         gat_nodes = nodes

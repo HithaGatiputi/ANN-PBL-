@@ -28,7 +28,7 @@ from src.experiments.registry import NEURAL, SEEDS, TRAIN, TREES, TUNE, specs  #
 OUT = ROOT / "artifacts" / "experiments"
 KEYS = ("X_market", "bar_observed", "X_event", "event_mask", "X_macro", "X_reaction", "reaction_mask")
 RC = dict(market_dim=32, reaction_dim=12, event_dim=32, graph_dim=32, gat_heads=4, lstm_dim=48)   # teammates' tuned sizes
-X_ARGS = ("reaction_in_nodes", "gold_residual", "reaction_pool", "plain_gat")
+X_ARGS = ("reaction_in_nodes", "gold_residual", "reaction_pool", "plain_gat", "self_loop")
 
 
 def auc(y, p):
@@ -268,7 +268,7 @@ def main():
         S = [s for s in specs() if s["model"] not in TREES]
         for r in {s["edit"]["rule"] for s in S if "rule" in s["edit"]}:
             rule_file(r)
-        list(pool([(job, s, k) for s in S for k in SEEDS], workers))
+        list(pool([(job, s, k) for s in S for k in SEEDS if not (OUT / s["exp"] / s["name"] / f"s{k}.json").exists()], workers))
 
 
 if __name__ == "__main__":

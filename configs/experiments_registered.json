@@ -1573,6 +1573,28 @@
     "zero_macro": true
    },
    "arch": {}
+  },
+  {
+   "exp": "self_loop",
+   "name": "self_loop_0.25",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {},
+   "arch": {
+    "self_loop": 0.25
+   },
+   "added_later": true
+  },
+  {
+   "exp": "self_loop",
+   "name": "self_loop_0.75",
+   "model": "rc_dgnn",
+   "data": {},
+   "edit": {},
+   "arch": {
+    "self_loop": 0.75
+   },
+   "added_later": true
   }
  ]
 }

@@ -124,7 +124,8 @@ TITLES = {"feature": ("ablation_features", "Single reaction-feature ablation"), 
           "architecture": ("ablation_architecture", "Architecture ablation"), "graph_type": ("graph_types", "Graph structures"),
           "threshold": ("reaction_thresholds", "Reaction threshold sensitivity"), "asset_add": ("assets_added", "Asset universe, added one at a time"),
           "asset_drop": ("assets_removed", "Leave-one-asset-out"), "information": ("information_sources", "Surprise versus observed reaction"),
-          "macro": ("macro_timing", "Macro timing rule"), "multitask": ("multitask", "Multi-task training")}
+          "macro": ("macro_timing", "Macro timing rule"), "multitask": ("multitask", "Multi-task training"),
+          "self_loop": ("self_loop_share", "Self-loop share")}
 
 
 def paired():
